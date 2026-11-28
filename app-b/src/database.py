@@ -1,6 +1,8 @@
 import os
 import sqlite3
+from datetime import date, datetime, time, timezone
 from pathlib import Path
+from uuid import UUID
 
 DB_PATH = Path(os.getenv("DATABASE_PATH", "data/rooms.db"))
 
@@ -36,12 +38,40 @@ def init_db() -> None:
             """
             CREATE TABLE IF NOT EXISTS bookings (
                 id TEXT PRIMARY KEY,
+                transaction_id TEXT NOT NULL,
                 room_id TEXT NOT NULL,
                 booking_date TEXT NOT NULL,
                 start_time TEXT NOT NULL,
                 end_time TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'pending',
                 FOREIGN KEY (room_id) REFERENCES rooms(id)
+            )
+            """
+        )
+
+        columns = {
+            row[1]
+            for row in connection.execute("PRAGMA table_info(bookings)")
+        }
+
+        if "transaction_id" not in columns:
+            connection.execute(
+                "ALTER TABLE bookings ADD COLUMN transaction_id TEXT"
+            )
+
+        connection.execute(
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_transaction_id
+            ON bookings(transaction_id)
+            """
+        )
+
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS inbox (
+                message_id TEXT PRIMARY KEY,
+                transaction_id TEXT NOT NULL,
+                received_at TEXT NOT NULL
             )
             """
         )
@@ -56,6 +86,21 @@ def get_rooms() -> list[dict]:
             FROM rooms
             WHERE is_active = 1
             ORDER BY id
+            """
+        ).fetchall()
+
+    return [dict(row) for row in rows]
+
+
+def get_bookings() -> list[dict]:
+    with sqlite3.connect(DB_PATH) as connection:
+        connection.row_factory = sqlite3.Row
+        rows = connection.execute(
+            """
+            SELECT id, transaction_id, room_id, booking_date,
+                   start_time, end_time, status
+            FROM bookings
+            ORDER BY booking_date, start_time
             """
         ).fetchall()
 
@@ -95,6 +140,128 @@ def check_slot_availability(
         return False, "Slot already booked"
 
     return True, "Slot available"
+
+
+def process_command(command: dict) -> bool:
+    if not isinstance(command, dict) or command.get("type") != "ProcessBooking":
+        raise ValueError("Invalid command type")
+
+    payload = command.get("payload")
+    if not isinstance(payload, dict):
+        raise ValueError("Invalid command payload")
+
+    message_id = str(command["message_id"])
+    transaction_id = str(command["transaction_id"])
+    booking_id = str(payload["booking_id"])
+
+    UUID(message_id)
+    UUID(transaction_id)
+    UUID(booking_id)
+
+    booking_date = date.fromisoformat(payload["booking_date"]).isoformat()
+    start_time = time.fromisoformat(payload["start_time"])
+    end_time = time.fromisoformat(payload["end_time"])
+
+    if start_time >= end_time:
+        raise ValueError("end_time must be later than start_time")
+
+    start_time_text = start_time.strftime("%H:%M")
+    end_time_text = end_time.strftime("%H:%M")
+    received_at = datetime.now(timezone.utc).isoformat()
+
+    with sqlite3.connect(DB_PATH) as connection:
+        duplicate = connection.execute(
+            "SELECT 1 FROM inbox WHERE message_id = ?",
+            (message_id,),
+        ).fetchone()
+
+        if duplicate is not None:
+            return False
+
+        existing_transaction = connection.execute(
+            "SELECT 1 FROM bookings WHERE transaction_id = ?",
+            (transaction_id,),
+        ).fetchone()
+
+        if existing_transaction is not None:
+            connection.execute(
+                """
+                INSERT OR IGNORE INTO inbox (
+                    message_id,
+                    transaction_id,
+                    received_at
+                )
+                VALUES (?, ?, ?)
+                """,
+                (message_id, transaction_id, received_at),
+            )
+            return False
+
+        room = connection.execute(
+            "SELECT 1 FROM rooms WHERE id = ? AND is_active = 1",
+            (payload["room_id"],),
+        ).fetchone()
+
+        overlap = None
+        if room is not None:
+            overlap = connection.execute(
+                """
+                SELECT 1
+                FROM bookings
+                WHERE room_id = ?
+                  AND booking_date = ?
+                  AND status IN ('pending', 'confirmed')
+                  AND start_time < ?
+                  AND end_time > ?
+                LIMIT 1
+                """,
+                (
+                    payload["room_id"],
+                    booking_date,
+                    end_time_text,
+                    start_time_text,
+                ),
+            ).fetchone()
+
+        status = "confirmed" if room is not None and overlap is None else "rejected"
+
+        connection.execute(
+            """
+            INSERT INTO bookings (
+                id,
+                transaction_id,
+                room_id,
+                booking_date,
+                start_time,
+                end_time,
+                status
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                booking_id,
+                transaction_id,
+                payload["room_id"],
+                booking_date,
+                start_time_text,
+                end_time_text,
+                status,
+            ),
+        )
+
+        connection.execute(
+            """
+            INSERT INTO inbox (
+                message_id,
+                transaction_id,
+                received_at
+            )
+            VALUES (?, ?, ?)
+            """,
+            (message_id, transaction_id, received_at),
+        )
+
+    return True
 
 
 def check_database() -> None:

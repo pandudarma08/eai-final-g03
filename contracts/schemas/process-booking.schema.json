@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProcessBooking",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "message_id",
+    "transaction_id",
+    "type",
+    "occurred_at",
+    "payload"
+  ],
+  "properties": {
+    "message_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "transaction_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "const": "ProcessBooking"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "booking_id",
+        "room_id",
+        "booking_date",
+        "start_time",
+        "end_time"
+      ],
+      "properties": {
+        "booking_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "room_id": {
+          "type": "string"
+        },
+        "booking_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "start_time": {
+          "type": "string",
+          "format": "time"
+        },
+        "end_time": {
+          "type": "string",
+          "format": "time"
+        }
+      }
+    }
+  }
+}
