@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package eai.room;
+
+service RoomService {
+  rpc CheckSlotAvailability(CheckSlotAvailabilityRequest)
+      returns (CheckSlotAvailabilityResponse);
+}
+
+message CheckSlotAvailabilityRequest {
+  string room_id = 1;
+  string booking_date = 2;
+  string start_time = 3;
+  string end_time = 4;
+}
+
+message CheckSlotAvailabilityResponse {
+  bool available = 1;
+  string reason = 2;
+}
