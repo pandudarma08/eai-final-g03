@@ -53,6 +53,7 @@ services:
     environment:
       PYTHONUNBUFFERED: "1"
       ROOM_SERVICE_URL: http://app-b:8000
+      ROOM_GRPC_ADDRESS: app-b:50051
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -72,6 +73,7 @@ services:
       context: ./app-b
     ports:
       - "127.0.0.1:8002:8000"
+      - "127.0.0.1:50051:50051"
     environment:
       PYTHONUNBUFFERED: "1"
       DATABASE_PATH: /data/rooms.db

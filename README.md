@@ -10,3 +10,11 @@ Status: REST daftar ruang dengan SQLite telah tersedia.
 
 - `GET http://localhost:8001/v1/rooms` — daftar ruang melalui App A
 - `GET http://localhost:8002/v1/rooms` — daftar ruang langsung dari App B
+
+Status: REST daftar ruang dan gRPC pemeriksaan slot telah tersedia.
+
+## Endpoint
+
+- `GET http://localhost:8001/v1/rooms` — daftar ruang melalui App A
+- `GET http://localhost:8002/v1/rooms` — daftar ruang langsung dari App B
+- `GET http://localhost:8001/v1/slots/check` — pemeriksaan slot melalui gRPC
