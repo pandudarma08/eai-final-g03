@@ -1,17 +1,20 @@
+import asyncio
 import socket
 from concurrent import futures
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from datetime import date, time
 
 import grpc
 from fastapi import FastAPI
 from pydantic import BaseModel
+from consumer import consume_commands
 
 import room_pb2
 import room_pb2_grpc
 from database import (
     check_database,
     check_slot_availability,
+    get_bookings,
     get_rooms,
     init_db,
 )
@@ -22,6 +25,16 @@ class Room(BaseModel):
     name: str
     capacity: int
     location: str
+
+
+class Booking(BaseModel):
+    id: str
+    transaction_id: str
+    room_id: str
+    booking_date: date
+    start_time: time
+    end_time: time
+    status: str
 
 
 class RoomService(room_pb2_grpc.RoomServiceServicer):
@@ -70,7 +83,11 @@ def start_grpc_server():
 async def lifespan(app: FastAPI):
     init_db()
     grpc_server = start_grpc_server()
+    consumer = asyncio.create_task(consume_commands())
     yield
+    consumer.cancel()
+    with suppress(asyncio.CancelledError):
+        await consumer
     grpc_server.stop(grace=5).wait()
 
 
@@ -88,3 +105,7 @@ def health():
 @app.get("/v1/rooms", response_model=list[Room])
 def rooms():
     return get_rooms()
+
+@app.get("/v1/bookings", response_model=list[Booking])
+def bookings():
+    return get_bookings()

@@ -54,6 +54,11 @@ services:
       PYTHONUNBUFFERED: "1"
       ROOM_SERVICE_URL: http://app-b:8000
       ROOM_GRPC_ADDRESS: app-b:50051
+      DATABASE_PATH: /data/app-a.db
+      COMMAND_QUEUE: ${COMMAND_QUEUE}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672/
+    volumes:
+      - app_a_data:/data
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -77,6 +82,8 @@ services:
     environment:
       PYTHONUNBUFFERED: "1"
       DATABASE_PATH: /data/rooms.db
+      COMMAND_QUEUE: ${COMMAND_QUEUE}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672/
     volumes:
       - app_b_data:/data
     depends_on:
@@ -94,4 +101,5 @@ services:
 volumes:
   rabbitmq_data:
   kafka_data:
+  app_a_data:
   app_b_data:
