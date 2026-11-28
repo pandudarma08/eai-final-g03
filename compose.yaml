@@ -52,10 +52,13 @@ services:
       - "127.0.0.1:8001:8000"
     environment:
       PYTHONUNBUFFERED: "1"
+      ROOM_SERVICE_URL: http://app-b:8000
     depends_on:
       rabbitmq:
         condition: service_healthy
       kafka:
+        condition: service_healthy
+      app-b:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
@@ -71,6 +74,9 @@ services:
       - "127.0.0.1:8002:8000"
     environment:
       PYTHONUNBUFFERED: "1"
+      DATABASE_PATH: /data/rooms.db
+    volumes:
+      - app_b_data:/data
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -86,3 +92,4 @@ services:
 volumes:
   rabbitmq_data:
   kafka_data:
+  app_b_data:
