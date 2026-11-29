@@ -1,8 +1,9 @@
+import json
 import os
 import sqlite3
 from datetime import date, datetime, time, timezone
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
 DB_PATH = Path(os.getenv("DATABASE_PATH", "data/rooms.db"))
 
@@ -44,6 +45,7 @@ def init_db() -> None:
                 start_time TEXT NOT NULL,
                 end_time TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'pending',
+                aggregate_version INTEGER NOT NULL DEFAULT 0,
                 FOREIGN KEY (room_id) REFERENCES rooms(id)
             )
             """
@@ -59,6 +61,11 @@ def init_db() -> None:
                 "ALTER TABLE bookings ADD COLUMN transaction_id TEXT"
             )
 
+        if "aggregate_version" not in columns:
+            connection.execute(
+                "ALTER TABLE bookings ADD COLUMN aggregate_version INTEGER NOT NULL DEFAULT 0"
+            )
+
         connection.execute(
             """
             CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_transaction_id
@@ -72,6 +79,18 @@ def init_db() -> None:
                 message_id TEXT PRIMARY KEY,
                 transaction_id TEXT NOT NULL,
                 received_at TEXT NOT NULL
+            )
+            """
+        )
+
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS outbox (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_id TEXT UNIQUE NOT NULL,
+                transaction_id TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                published_at TEXT
             )
             """
         )
@@ -105,6 +124,33 @@ def get_bookings() -> list[dict]:
         ).fetchall()
 
     return [dict(row) for row in rows]
+
+
+def get_unpublished_events(limit: int = 20) -> list[dict]:
+    with sqlite3.connect(DB_PATH) as connection:
+        connection.row_factory = sqlite3.Row
+        rows = connection.execute(
+            """
+            SELECT id, event_id, transaction_id, payload
+            FROM outbox
+            WHERE published_at IS NULL
+            ORDER BY id
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+
+    return [dict(row) for row in rows]
+
+
+def mark_event_published(outbox_id: int) -> None:
+    published_at = datetime.now(timezone.utc).isoformat()
+
+    with sqlite3.connect(DB_PATH) as connection:
+        connection.execute(
+            "UPDATE outbox SET published_at = ? WHERE id = ?",
+            (published_at, outbox_id),
+        )
 
 
 def check_slot_availability(
@@ -223,7 +269,15 @@ def process_command(command: dict) -> bool:
                 ),
             ).fetchone()
 
-        status = "confirmed" if room is not None and overlap is None else "rejected"
+        if room is None:
+            status = "rejected"
+            reason = "Room not found"
+        elif overlap is not None:
+            status = "rejected"
+            reason = "Slot already booked"
+        else:
+            status = "confirmed"
+            reason = "Slot available"
 
         connection.execute(
             """
@@ -234,9 +288,10 @@ def process_command(command: dict) -> bool:
                 booking_date,
                 start_time,
                 end_time,
-                status
+                status,
+                aggregate_version
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 1)
             """,
             (
                 booking_id,
@@ -259,6 +314,31 @@ def process_command(command: dict) -> bool:
             VALUES (?, ?, ?)
             """,
             (message_id, transaction_id, received_at),
+        )
+
+        event = {
+            "event_id": str(uuid4()),
+            "type": "BookingStatusChanged",
+            "transaction_id": transaction_id,
+            "occurred_at": received_at,
+            "aggregate_version": 1,
+            "payload": {
+                "booking_id": booking_id,
+                "status": status,
+                "reason": reason,
+            },
+        }
+
+        connection.execute(
+            """
+            INSERT INTO outbox (event_id, transaction_id, payload)
+            VALUES (?, ?, ?)
+            """,
+            (
+                event["event_id"],
+                transaction_id,
+                json.dumps(event, separators=(",", ":")),
+            ),
         )
 
     return True

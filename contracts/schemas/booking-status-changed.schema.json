@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BookingStatusChanged",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "transaction_id",
+    "type",
+    "occurred_at",
+    "aggregate_version",
+    "payload"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "transaction_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "const": "BookingStatusChanged"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "aggregate_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "booking_id",
+        "status",
+        "reason"
+      ],
+      "properties": {
+        "booking_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "enum": ["confirmed", "rejected"]
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

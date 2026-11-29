@@ -17,6 +17,7 @@ from database import (
     get_booking,
     init_db,
 )
+from event_consumer import consume_booking_events
 from outbox import dispatch_outbox
 
 ROOM_SERVICE_URL = os.getenv(
@@ -58,10 +59,14 @@ class BookingResult(BaseModel):
 async def lifespan(app: FastAPI):
     init_db()
     dispatcher = asyncio.create_task(dispatch_outbox())
+    event_consumer = asyncio.create_task(consume_booking_events())
     yield
     dispatcher.cancel()
+    event_consumer.cancel()
     with suppress(asyncio.CancelledError):
         await dispatcher
+    with suppress(asyncio.CancelledError):
+        await event_consumer
 
 
 app = FastAPI(title="Pemesanan Ruang API", lifespan=lifespan)
