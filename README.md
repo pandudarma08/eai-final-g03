@@ -1,31 +1,168 @@
 # EAI Final Project - Kelompok 3
 
-Pemesanan Ruang (App A) dan Pengelola Ruang (App B).
+Sistem microservice untuk:
 
-Status: Backend minimal App A dan App B berjalan dengan Docker Compose.
+- **App A — Pemesanan Ruang**: menerima pemesanan, menyimpan status awal, dan memperbarui status setelah event masuk.
+- **App B — Pengelola Ruang**: memvalidasi slot, memproses command, menyimpan booking, dan menerbitkan event status.
 
-Status: REST daftar ruang dengan SQLite telah tersedia.
+## Arsitektur
+
+```text
+App A SQLite bookings + command outbox
+              |
+              | RabbitMQ durable queue
+              v
+App B inbox + SQLite bookings + event outbox
+              |
+              | Kafka topic booking.status.changed
+              v
+App A processed events + SQLite booking status
+```
+
+- App A memanggil App B melalui gRPC untuk memeriksa slot sebelum menerima pemesanan.
+- App A mengirim command RabbitMQ melalui transactional outbox.
+- App B menyimpan command yang sudah diproses di inbox agar dedupikasi.
+- App B menerbitkan event `BookingStatusChanged` ke Kafka melalui event outbox.
+- App A mengonsumsi event Kafka, memverifikasi versi agregat, lalu memperbarui status booking.
+
+## Layanan
+
+| Layanan | URL lokal |
+| --- | --- |
+| UI App A | `http://127.0.0.1:8001/` |
+| App A API | `http://127.0.0.1:8001/v1/rooms` |
+| App B API | `http://127.0.0.1:8002/v1/rooms` |
+| RabbitMQ management | `http://127.0.0.1:15672/` |
+
+Port hanya di-bind ke `127.0.0.1`.
+
+## Menjalankan
+
+Salin konfigurasi demo lokal:
+
+```bash
+cp .env.example .env
+```
+
+Jalankan semua layanan:
+
+```bash
+docker compose up -d --build
+docker compose ps
+```
+
+Buka:
+
+```text
+http://127.0.0.1:8001/
+```
+
+Hentikan tanpa menghapus data:
+
+```bash
+docker compose stop
+```
 
 ## Endpoint
 
-- `GET http://localhost:8001/v1/rooms` — daftar ruang melalui App A
-- `GET http://localhost:8002/v1/rooms` — daftar ruang langsung dari App B
+### App A
 
-Status: REST daftar ruang dan gRPC pemeriksaan slot telah tersedia.
+- `GET /health`
+- `GET /v1/rooms`
+- `GET /v1/slots/check`
+- `POST /v1/bookings`
+- `GET /v1/bookings`
+- `GET /v1/bookings/{transaction_id}`
 
-## Endpoint
+### App B
 
-- `GET http://localhost:8001/v1/rooms` — daftar ruang melalui App A
-- `GET http://localhost:8002/v1/rooms` — daftar ruang langsung dari App B
-- `GET http://localhost:8001/v1/slots/check` — pemeriksaan slot melalui gRPC
+- `GET /health`
+- `GET /v1/rooms`
+- `GET /v1/bookings`
+- `GET /v1/worker/status`
+- `POST /v1/worker/pause`
+- `POST /v1/worker/resume`
 
-Status: REST, gRPC, dan alur command pemesanan RabbitMQ telah tersedia.
+## UI App A
 
-## Endpoint
+- Menampilkan kategori ruang.
+- Meminta jumlah peserta secara manual.
+- Memvalidasi jumlah peserta terhadap kapasitas ruang sebelum submit.
+- Menyimpan Transaction ID agar tetap terlihat setelah booking dibuat.
+- Mengecek status secara manual menggunakan tombol **Cek Status**.
+- Menampilkan setiap booking sebagai kartu history terpisah.
 
-- `GET http://localhost:8001/v1/rooms`
-- `GET http://localhost:8002/v1/rooms`
-- `GET http://localhost:8001/v1/slots/check`
-- `POST http://localhost:8001/v1/bookings`
-- `GET http://localhost:8001/v1/bookings/{transaction_id}`
-- `GET http://localhost:8002/v1/bookings`
+## Pengujian
+
+Unit test tidak memerlukan broker:
+
+```bash
+python3 -m pytest -m "not integration" tests -v
+```
+
+Integration test dijalankan pada Docker project terpisah agar tidak mengubah data demo utama:
+
+```bash
+docker compose \
+  -p eai-final-g03-it \
+  -f compose.yaml \
+  -f compose.integration.yaml \
+  run --build --rm integration-tests
+```
+
+Bersihkan resource pengujian:
+
+```bash
+docker compose \
+  -p eai-final-g03-it \
+  -f compose.yaml \
+  -f compose.integration.yaml \
+  down --remove-orphans --volumes
+```
+
+Integration test mencakup:
+
+- health dan konsistensi daftar ruang;
+- panggilan gRPC langsung ke App B;
+- alur REST `pending` menjadi `confirmed`;
+- RabbitMQ DLQ untuk command invalid;
+- pause/resume worker RabbitMQ;
+- replay Kafka dengan consumer group baru;
+- Kafka DLQ untuk event transaksi asing;
+- dedupikasi command yang dikirim berulang.
+
+## Reliability
+
+### RabbitMQ command
+
+- Queue utama: `eai.commands.process-booking`.
+- Retry queue: `eai.commands.process-booking.retry` dengan delay 5 detik.
+- Dead-letter queue: `eai.commands.process-booking.dlq`.
+- Command invalid dikirim langsung ke DLQ.
+- Kegagalan pemrosesan dicoba ulang maksimal 3 kali.
+- Setelah retry habis, command dikirim ke DLQ.
+
+### Kafka event
+
+- Topic event: `booking.status.changed`.
+- Consumer group App A: `app-a-booking-status`.
+- Topic DLQ: `booking.status.changed.dlq`.
+- Offset Kafka di-commit setelah transaksi SQLite App A berhasil.
+- Event invalid atau transaksi asing dikirim ke Kafka DLQ.
+- Kegagalan sementara dicoba maksimal 3 kali sebelum event dikirim ke Kafka DLQ.
+
+## Catatan Pengembang
+
+Dua file berikut merupakan artefak lokal yang tidak boleh di-commit:
+
+```text
+app-a/src/Dockerfile
+app-b/src/Dockerfile
+```
+
+Dockerfile aplikasi yang benar berada di:
+
+```text
+app-a/Dockerfile
+app-b/Dockerfile
+```

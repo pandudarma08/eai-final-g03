@@ -1,36 +1,134 @@
 # Reproducibility
 
-## Environment
+## Environment Mac
 
-- Perangkat: Mac
-- Versi macOS:
-- Versi Docker:
-- Versi Docker Compose:
-- Tanggal pengujian:
+| Item | Value |
+| --- | --- |
+| Tanggal pengujian | 2026-11-29 |
+| Perangkat | Mac |
+| macOS | 27.2.1 |
+| Arsitektur | arm64 |
+| Docker | 29.9.3 |
+| Docker Compose | v5.7.0 |
+| Python host | 3.15.2 |
+| Basis commit `main` | `4836419` |
+| RabbitMQ | `rabbitmq:3.13-management-alpine` |
+| Kafka | `apache/kafka:3.9.0` |
 
-## Broker Verification
+## Persiapan
 
-- RabbitMQ management UI dapat dibuka: ya
-- Login RabbitMQ berhasil: ya
-- Status RabbitMQ: healthy
-- Status Kafka: healthy
-- Kafka topics command: berhasil, topic masih kosong
-
-## Resource Usage
+```bash
+cd "/Users/pandudarma/Desktop/Semester 5/eai_final_g03"
+cp .env.example .env
+docker compose up -d --build
 docker compose ps
-NAME                       IMAGE                             COMMAND                  SERVICE    CREATED          STATUS                    PORTS
-eai-final-g03-kafka-1      apache/kafka:3.9.0                "/__cacert_entrypoin…"   kafka      11 minutes ago   Up 11 minutes (healthy)   9092/tcp
-eai-final-g03-rabbitmq-1   rabbitmq:3.13-management-alpine   "docker-entrypoint.s…"   rabbitmq   11 minutes ago   Up 11 minutes (healthy)   127.0.0.1:15672->15672/tcp
+```
 
-docker stats --no-stream
-CONTAINER ID   NAME                       CPU %     MEM USAGE / LIMIT     MEM %     NET I/O          BLOCK I/O     PIDS
-4c1b9be5978f   eai-final-g03-rabbitmq-1   0.73%     149.8MiB / 7.748GiB   1.89%     221kB / 1.27MB   0B / 635kB    44
-2d2f072f34b7   eai-final-g03-kafka-1      1.37%     352MiB / 7.748GiB     4.44%     1.75kB / 126B    0B / 6.94MB   103
+Status yang diharapkan:
 
-## RabbitMQ Command Verification
+```text
+app-a       healthy
+app-b       healthy
+kafka       healthy
+rabbitmq    healthy
+```
 
-- Booking dari App A berhasil diproses App B.
-- Status booking di App B menjadi confirmed.
-- Queue kembali kosong setelah ACK.
-- Duplicate command diabaikan oleh inbox.
-- Jumlah booking dan inbox tetap sama setelah duplicate command.
+## Unit Tests
+
+```bash
+python3 -m pytest -m "not integration" tests -v
+```
+
+Hasil:
+
+```text
+11 passed
+```
+
+Unit test mencakup:
+
+- transactional outbox App A;
+- version guard dan event deduplication App A;
+- overlap slot App B;
+- transactional processing App B;
+- inbox dan event outbox App B;
+- validasi room dan rentang waktu.
+
+## Broker Integration Tests
+
+Integration test dijalankan pada Compose project terpisah:
+
+```bash
+docker compose \
+  -p eai-final-g03-it \
+  -f compose.yaml \
+  -f compose.integration.yaml \
+  run --build --rm integration-tests
+```
+
+Hasil:
+
+```text
+8 passed, 11 deselected in 21.82s
+```
+
+Skenario lulus:
+
+1. `test_services_are_healthy_and_share_room_data`
+2. `test_direct_grpc_check_slot_availability`
+3. `test_booking_flow_updates_both_services`
+4. `test_invalid_command_rabbitmq_goes_to_dlq`
+5. `test_worker_pause_and_resume_delays_booking`
+6. `test_kafka_event_can_be_replayed_with_new_consumer_group`
+7. `test_unknown_room_event_is_forwarded_to_kafka_dlq`
+8. `test_duplicate_command_is_processed_only_once`
+
+Bersihkan resource setelah pengujian:
+
+```bash
+docker compose \
+  -p eai-final-g03-it \
+  -f compose.yaml \
+  -f compose.integration.yaml \
+  down --remove-orphans --volumes
+```
+
+## RabbitMQ Verification
+
+Queue:
+
+```text
+eai.commands.process-booking
+eai.commands.process-booking.retry
+eai.commands.process-booking.dlq
+```
+
+Perilaku terverifikasi:
+
+- command invalid berpindah ke DLQ;
+- retry menggunakan delay 5 detik;
+- retry maksimal 3 kali;
+- command yang retry-nya habis masuk DLQ;
+- worker pause mencegah pemrosesan command;
+- worker resume melanjutkan pemrosesan;
+- duplicate command hanya menghasilkan satu booking di App B.
+
+## Kafka Verification
+
+Topic:
+
+```text
+booking.status.changed
+booking.status.changed.dlq
+```
+
+Perilaku terverifikasi:
+
+- App A menerima event status dari consumer group utama;
+- replay dengan consumer group baru dapat membaca event lama dari topic;
+- event untuk transaksi asing masuk Kafka DLQ;
+- header `x-dlq-reason` menandai alasan event dipindahkan.
+
+## Status Windows
+
+Fresh-clone test di laptop Windows teman belum dijalankan. Pengujian Windows dilakukan setelah repository Mac stabil dan seluruh test di Mac lulus.
