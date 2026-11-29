@@ -7,7 +7,12 @@ from datetime import date, time
 import grpc
 from fastapi import FastAPI
 from pydantic import BaseModel
-from consumer import consume_commands
+from consumer import (
+    consume_commands,
+    pause_worker as pause_command_worker,
+    resume_worker as resume_command_worker,
+    worker_is_running,
+)
 from event_outbox import dispatch_events
 
 import room_pb2
@@ -36,6 +41,10 @@ class Booking(BaseModel):
     start_time: time
     end_time: time
     status: str
+
+
+class WorkerStatus(BaseModel):
+    running: bool
 
 
 class RoomService(room_pb2_grpc.RoomServiceServicer):
@@ -83,6 +92,7 @@ def start_grpc_server():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    resume_command_worker()
     grpc_server = start_grpc_server()
     consumer = asyncio.create_task(consume_commands())
     event_dispatcher = asyncio.create_task(dispatch_events())
@@ -111,6 +121,24 @@ def health():
 def rooms():
     return get_rooms()
 
+
 @app.get("/v1/bookings", response_model=list[Booking])
 def bookings():
     return get_bookings()
+
+
+@app.get("/v1/worker/status", response_model=WorkerStatus)
+async def worker_status():
+    return WorkerStatus(running=worker_is_running())
+
+
+@app.post("/v1/worker/pause", response_model=WorkerStatus)
+async def worker_pause():
+    pause_command_worker()
+    return WorkerStatus(running=worker_is_running())
+
+
+@app.post("/v1/worker/resume", response_model=WorkerStatus)
+async def worker_resume():
+    resume_command_worker()
+    return WorkerStatus(running=worker_is_running())

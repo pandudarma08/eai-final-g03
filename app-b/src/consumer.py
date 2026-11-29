@@ -19,9 +19,26 @@ COMMAND_QUEUE = os.getenv(
     "eai.commands.process-booking",
 )
 
+worker_running = asyncio.Event()
+worker_running.set()
+
+
+def pause_worker() -> None:
+    worker_running.clear()
+
+
+def resume_worker() -> None:
+    worker_running.set()
+
+
+def worker_is_running() -> bool:
+    return worker_running.is_set()
+
 
 async def handle_message(message) -> None:
     try:
+        await worker_running.wait()
+
         command = json.loads(message.body)
         processed = await asyncio.to_thread(process_command, command)
 
