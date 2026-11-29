@@ -2,11 +2,13 @@ import asyncio
 import os
 from contextlib import asynccontextmanager, suppress
 from datetime import date, datetime, time, timezone
+from pathlib import Path
 from uuid import uuid4
 
 import grpc
 import httpx
 from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import room_pb2
@@ -15,6 +17,7 @@ from database import (
     check_database,
     create_booking,
     get_booking,
+    get_bookings,
     init_db,
 )
 from event_consumer import consume_booking_events
@@ -52,6 +55,16 @@ class BookingRequest(BaseModel):
 
 class BookingResult(BaseModel):
     transaction_id: str
+    status: str
+
+
+class Booking(BaseModel):
+    id: str
+    transaction_id: str
+    room_id: str
+    booking_date: date
+    start_time: time
+    end_time: time
     status: str
 
 
@@ -192,6 +205,11 @@ def book_room(request: BookingRequest):
     )
 
 
+@app.get("/v1/bookings", response_model=list[Booking])
+def bookings():
+    return get_bookings()
+
+
 @app.get("/v1/bookings/{transaction_id}")
 def booking_status(transaction_id: str):
     booking = get_booking(transaction_id)
@@ -200,3 +218,12 @@ def booking_status(transaction_id: str):
         raise HTTPException(status_code=404, detail="Booking not found")
 
     return booking
+
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+app.mount(
+    "/",
+    StaticFiles(directory=STATIC_DIR, html=True),
+    name="static",
+)
