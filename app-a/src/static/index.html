@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pemesanan Ruang</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 40px auto;
+      padding: 0 20px;
+      background: #f5f7fb;
+      color: #1f2937;
+    }
+
+    h1 {
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      margin-top: 0;
+      color: #6b7280;
+    }
+
+    .card {
+      background: white;
+      padding: 24px;
+      margin-bottom: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    }
+
+    label {
+      display: block;
+      margin-top: 14px;
+      font-weight: bold;
+    }
+
+    input,
+    button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 6px;
+      border-radius: 8px;
+      font: inherit;
+    }
+
+    input {
+      border: 1px solid #d1d5db;
+      background: white;
+      color: #1f2937;
+    }
+
+    button {
+      margin-top: 20px;
+      background: #2563eb;
+      color: white;
+      border: 0;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      background: #9ca3af;
+      cursor: not-allowed;
+    }
+
+    .room-options {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .room-option {
+      margin-top: 0;
+      padding: 16px;
+      border: 2px solid #e5e7eb;
+      background: #f8fafc;
+      color: #1f2937;
+      text-align: left;
+    }
+
+    .room-option:hover {
+      border-color: #93c5fd;
+    }
+
+    .room-option.selected {
+      border-color: #2563eb;
+      background: #eff6ff;
+    }
+
+    .room-option strong,
+    .room-option span {
+      display: block;
+    }
+
+    .room-option strong {
+      margin-bottom: 8px;
+      font-size: 16px;
+    }
+
+    .room-option span {
+      margin-top: 4px;
+      color: #6b7280;
+      font-size: 14px;
+    }
+
+    .field-help {
+      margin: 8px 0 0;
+      color: #6b7280;
+      font-size: 14px;
+    }
+
+    .field-help.error {
+      color: #991b1b;
+    }
+
+    .field-help.success {
+      color: #166534;
+    }
+
+    .secondary-button {
+      margin-top: 12px;
+      border: 1px solid #2563eb;
+      background: white;
+      color: #2563eb;
+    }
+
+    #transaction-id {
+      margin-top: 16px;
+      padding: 12px;
+      border: 1px dashed #93c5fd;
+      border-radius: 8px;
+      background: #eff6ff;
+      overflow-wrap: anywhere;
+    }
+
+    #transaction-id:empty {
+      display: none;
+    }
+
+    #message {
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 8px;
+      background: #e5e7eb;
+    }
+
+    #message:empty {
+      display: none;
+    }
+
+    .success {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .error {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .pending {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .booking-item {
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+
+    .booking-item p {
+      margin: 6px 0;
+      overflow-wrap: anywhere;
+    }
+
+    .booking-item p.success,
+    .booking-item p.error,
+    .booking-item p.pending {
+      padding: 8px;
+      border-radius: 6px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Pemesanan Ruang</h1>
+  <p class="subtitle">Pilih kategori ruang dan masukkan jumlah peserta.</p>
+
+  <div class="card">
+    <h2>Kategori Ruang</h2>
+    <div id="rooms" class="room-options">Memuat daftar ruang...</div>
+  </div>
+
+  <div class="card">
+    <h2>Buat Pemesanan</h2>
+
+    <form id="booking-form">
+      <input id="room_id" name="room_id" type="hidden" required>
+
+      <label for="participant_count">Jumlah peserta</label>
+      <input
+        id="participant_count"
+        name="participant_count"
+        type="number"
+        min="1"
+        step="1"
+        value="1"
+        required
+      >
+      <p id="participant-help" class="field-help">
+        Jumlah peserta digunakan untuk memeriksa kapasitas ruang.
+      </p>
+
+      <label for="booking_date">Tanggal</label>
+      <input id="booking_date" name="booking_date" type="date" required>
+
+      <label for="start_time">Jam mulai</label>
+      <input id="start_time" name="start_time" type="time" required>
+
+      <label for="end_time">Jam selesai</label>
+      <input id="end_time" name="end_time" type="time" required>
+
+      <button id="submit-booking" type="submit">Pesan Ruang</button>
+    </form>
+
+    <div id="transaction-id"></div>
+    <div id="message" aria-live="polite"></div>
+    <button id="check-status" class="secondary-button" type="button" hidden>
+      Cek Status
+    </button>
+  </div>
+
+  <div class="card">
+    <h2>Riwayat Pemesanan</h2>
+    <div id="booking-history">Memuat riwayat pemesanan...</div>
+  </div>
+
+  <script>
+    const roomsContainer = document.querySelector("#rooms");
+    const roomIdInput = document.querySelector("#room_id");
+    const participantInput = document.querySelector("#participant_count");
+    const participantHelp = document.querySelector("#participant-help");
+    const bookingForm = document.querySelector("#booking-form");
+    const submitButton = document.querySelector("#submit-booking");
+    const transactionContainer = document.querySelector("#transaction-id");
+    const messageContainer = document.querySelector("#message");
+    const checkStatusButton = document.querySelector("#check-status");
+    const historyContainer = document.querySelector("#booking-history");
+
+    const statusLabels = {
+      pending: "Menunggu diproses",
+      confirmed: "Dikonfirmasi",
+      rejected: "Ditolak"
+    };
+
+    let rooms = [];
+    let selectedRoomId = "";
+    let currentTransactionId = "";
+    let isSubmitting = false;
+
+    function showMessage(message, type = "") {
+      messageContainer.textContent = message;
+      messageContainer.className = type;
+    }
+
+    function getSelectedRoom() {
+      return rooms.find((room) => room.id === selectedRoomId);
+    }
+
+    function updateRoomSelection() {
+      roomsContainer.querySelectorAll(".room-option").forEach((button) => {
+        const selected = button.dataset.roomId === selectedRoomId;
+        button.classList.toggle("selected", selected);
+        button.setAttribute("aria-pressed", String(selected));
+      });
+    }
+
+    function validateParticipantCount() {
+      const room = getSelectedRoom();
+      const count = Number(participantInput.value);
+      const isValid =
+        room !== undefined &&
+        Number.isInteger(count) &&
+        count >= 1 &&
+        count <= room.capacity;
+
+      if (!room) {
+        participantHelp.textContent = "Pilih kategori ruang terlebih dahulu.";
+        participantHelp.className = "field-help error";
+      } else if (!participantInput.value || !Number.isInteger(count) || count < 1) {
+        participantInput.max = room.capacity;
+        participantHelp.textContent = "Masukkan jumlah peserta minimal 1 orang.";
+        participantHelp.className = "field-help error";
+      } else if (count > room.capacity) {
+        participantInput.max = room.capacity;
+        participantHelp.textContent =
+          `Jumlah peserta melebihi kapasitas ${room.name} (${room.capacity} orang).`;
+        participantHelp.className = "field-help error";
+      } else {
+        participantInput.max = room.capacity;
+        participantHelp.textContent =
+          `Kapasitas cukup: ${count} dari ${room.capacity} orang.`;
+        participantHelp.className = "field-help success";
+      }
+
+      participantInput.setAttribute("aria-invalid", String(!isValid));
+      submitButton.disabled = !isValid || isSubmitting;
+      return isValid;
+    }
+
+    function selectRoom(roomId) {
+      const room = rooms.find((item) => item.id === roomId);
+      if (!room) {
+        return;
+      }
+
+      selectedRoomId = room.id;
+      roomIdInput.value = room.id;
+      participantInput.max = room.capacity;
+
+      const count = Number(participantInput.value);
+      if (!Number.isInteger(count) || count < 1) {
+        participantInput.value = 1;
+      } else if (count > room.capacity) {
+        participantInput.value = room.capacity;
+      }
+
+      updateRoomSelection();
+      validateParticipantCount();
+    }
+
+    async function loadRooms() {
+      try {
+        const response = await fetch("/v1/rooms");
+        if (!response.ok) {
+          throw new Error("Gagal memuat daftar ruang");
+        }
+
+        rooms = await response.json();
+        roomsContainer.textContent = "";
+
+        if (rooms.length === 0) {
+          roomsContainer.textContent = "Belum ada ruang tersedia.";
+          submitButton.disabled = true;
+          return;
+        }
+
+        rooms.forEach((room) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "room-option";
+          button.dataset.roomId = room.id;
+          button.setAttribute("aria-pressed", "false");
+
+          const name = document.createElement("strong");
+          name.textContent = room.name;
+
+          const location = document.createElement("span");
+          location.textContent = room.location;
+
+          const capacity = document.createElement("span");
+          capacity.textContent = `Kapasitas ${room.capacity} orang`;
+
+          button.append(name, location, capacity);
+          button.addEventListener("click", () => selectRoom(room.id));
+          roomsContainer.appendChild(button);
+        });
+
+        selectRoom(rooms[0].id);
+      } catch (error) {
+        roomsContainer.textContent = error.message;
+        submitButton.disabled = true;
+      }
+    }
+
+    async function loadBookings() {
+      try {
+        const response = await fetch("/v1/bookings");
+        if (!response.ok) {
+          throw new Error("Gagal memuat riwayat pemesanan");
+        }
+
+        const bookings = await response.json();
+        historyContainer.textContent = "";
+
+        if (bookings.length === 0) {
+          historyContainer.textContent = "Belum ada pemesanan.";
+          return;
+        }
+
+        bookings.forEach((booking) => {
+          const card = document.createElement("article");
+          card.className = "booking-item";
+          const room = rooms.find((item) => item.id === booking.room_id);
+
+          const details = [
+            ["Transaction ID", booking.transaction_id],
+            ["Ruang", room ? room.name : booking.room_id],
+            ["Tanggal", booking.booking_date],
+            ["Waktu", `${booking.start_time} - ${booking.end_time}`]
+          ];
+
+          details.forEach(([label, value]) => {
+            const line = document.createElement("p");
+            const title = document.createElement("strong");
+            title.textContent = `${label}: `;
+            line.append(title, document.createTextNode(value));
+            card.appendChild(line);
+          });
+
+          const status = document.createElement("p");
+          status.textContent =
+            `Status: ${statusLabels[booking.status] || booking.status}`;
+          status.className =
+            booking.status === "confirmed"
+              ? "success"
+              : booking.status === "rejected"
+                ? "error"
+                : "pending";
+          card.appendChild(status);
+
+          historyContainer.appendChild(card);
+        });
+      } catch (error) {
+        historyContainer.textContent = error.message;
+      }
+    }
+
+    async function checkBookingStatus() {
+      if (!currentTransactionId) {
+        return;
+      }
+
+      checkStatusButton.disabled = true;
+
+      try {
+        const response = await fetch(
+          `/v1/bookings/${encodeURIComponent(currentTransactionId)}`
+        );
+
+        if (!response.ok) {
+          throw new Error("Gagal memeriksa status pemesanan");
+        }
+
+        const booking = await response.json();
+        const statusLabel = statusLabels[booking.status] || booking.status;
+        const statusType =
+          booking.status === "confirmed"
+            ? "success"
+            : booking.status === "rejected"
+              ? "error"
+              : "pending";
+
+        showMessage(`Status pemesanan: ${statusLabel}`, statusType);
+
+        if (booking.status !== "pending") {
+          checkStatusButton.textContent = "Status Selesai";
+        } else {
+          checkStatusButton.textContent = "Cek Status Lagi";
+          checkStatusButton.disabled = false;
+        }
+
+        await loadBookings();
+      } catch (error) {
+        showMessage(error.message, "error");
+        checkStatusButton.disabled = false;
+      }
+    }
+
+    bookingForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      if (!validateParticipantCount()) {
+        showMessage("Periksa kembali jumlah peserta dan kapasitas ruang.", "error");
+        return;
+      }
+
+      if (document.querySelector("#start_time").value >=
+          document.querySelector("#end_time").value) {
+        showMessage("Jam selesai harus lebih akhir dari jam mulai.", "error");
+        return;
+      }
+
+      isSubmitting = true;
+      submitButton.disabled = true;
+      transactionContainer.textContent = "";
+      showMessage("Mengirim pemesanan...");
+
+      try {
+        const formData = new FormData(bookingForm);
+        const payload = Object.fromEntries(formData.entries());
+        payload.participant_count = Number(payload.participant_count);
+
+        const response = await fetch("/v1/bookings", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload)
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(JSON.stringify(result.detail));
+        }
+
+        currentTransactionId = result.transaction_id;
+        transactionContainer.textContent =
+          `Transaction ID: ${result.transaction_id}`;
+        checkStatusButton.hidden = false;
+        checkStatusButton.disabled = false;
+        checkStatusButton.textContent = "Cek Status";
+        showMessage(
+          `Pemesanan untuk ${payload.participant_count} orang berhasil dikirim. ` +
+          "Klik Cek Status untuk melihat hasilnya.",
+          "pending"
+        );
+
+        await loadBookings();
+      } catch (error) {
+        showMessage(error.message, "error");
+      } finally {
+        isSubmitting = false;
+        validateParticipantCount();
+      }
+    });
+
+    participantInput.addEventListener("input", validateParticipantCount);
+    checkStatusButton.addEventListener("click", checkBookingStatus);
+
+    loadRooms().then(loadBookings);
+  </script>
+</body>
+</html>

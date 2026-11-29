@@ -218,6 +218,21 @@ def apply_booking_status(event: dict) -> bool:
     return applied
 
 
+def get_bookings() -> list[dict]:
+    with sqlite3.connect(DB_PATH) as connection:
+        connection.row_factory = sqlite3.Row
+        rows = connection.execute(
+            """
+            SELECT id, transaction_id, room_id, booking_date,
+                   start_time, end_time, status
+            FROM bookings
+            ORDER BY rowid DESC
+            """
+        ).fetchall()
+
+    return [dict(row) for row in rows]
+
+
 def get_booking(transaction_id: str) -> dict | None:
     with sqlite3.connect(DB_PATH) as connection:
         connection.row_factory = sqlite3.Row
