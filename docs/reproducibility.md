@@ -11,7 +11,7 @@
 | Docker | 29.9.3 |
 | Docker Compose | v5.7.0 |
 | Python host | 3.15.2 |
-| Basis commit `main` | `4836419` |
+| Basis commit `main` | `25ec009` |
 | RabbitMQ | `rabbitmq:3.13-management-alpine` |
 | Kafka | `apache/kafka:3.9.0` |
 
@@ -128,6 +128,24 @@ Perilaku terverifikasi:
 - replay dengan consumer group baru dapat membaca event lama dari topic;
 - event untuk transaksi asing masuk Kafka DLQ;
 - header `x-dlq-reason` menandai alasan event dipindahkan.
+
+## Demo Langsung Tiga Skenario Kegagalan
+
+Demo dijalankan melalui API yang tersedia pada Docker network utama.
+
+| Skenario | Bukti hasil |
+| --- | --- |
+| Worker pause/resume | Transaction `edfc1c50-834d-45f2-b45a-064dce0d5104` tetap `pending` di App A dan belum muncul di App B saat worker di-pause. Setelah resume, status berubah menjadi `confirmed`. |
+| RabbitMQ DLQ | Command dengan body JSON tidak valid menyebabkan jumlah pesan pada `eai.commands.process-booking.dlq` bertambah dari `2` menjadi `3`. |
+| Kafka DLQ | Command untuk room `R99` menghasilkan booking `rejected` di App B. Event dengan key `b64fa277-082f-4dcb-886f-10ca5aff67d8` dapat dibaca pada topic utama dan topic `booking.status.changed.dlq` dengan header `x-dlq-reason=invalid_event`. |
+
+Setelah demo, kondisi sistem kembali normal:
+
+```text
+worker App B: running
+eai.commands.process-booking: 0 pesan
+eai.commands.process-booking.retry: 0 pesan
+```
 
 ## Status Windows
 
