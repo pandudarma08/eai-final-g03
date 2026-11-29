@@ -8,6 +8,7 @@ import grpc
 from fastapi import FastAPI
 from pydantic import BaseModel
 from consumer import consume_commands
+from event_outbox import dispatch_events
 
 import room_pb2
 import room_pb2_grpc
@@ -84,10 +85,14 @@ async def lifespan(app: FastAPI):
     init_db()
     grpc_server = start_grpc_server()
     consumer = asyncio.create_task(consume_commands())
+    event_dispatcher = asyncio.create_task(dispatch_events())
     yield
     consumer.cancel()
+    event_dispatcher.cancel()
     with suppress(asyncio.CancelledError):
         await consumer
+    with suppress(asyncio.CancelledError):
+        await event_dispatcher
     grpc_server.stop(grace=5).wait()
 
 

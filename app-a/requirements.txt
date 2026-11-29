@@ -4,3 +4,4 @@ httpx==0.28.1
 grpcio==1.68.1
 protobuf==5.28.3
 aio-pika==9.4.3
+aiokafka==0.12.0
