@@ -1,0 +1,22 @@
+FROM python:3.12-slim
+
+WORKDIR /workspace
+
+ENV PYTHONUNBUFFERED=1
+
+COPY requirements-test.txt .
+COPY app-a/requirements.txt app-a-requirements.txt
+COPY app-b/requirements.txt app-b-requirements.txt
+
+RUN pip install --no-cache-dir \
+    -r app-a-requirements.txt \
+    -r app-b-requirements.txt \
+    -r requirements-test.txt
+
+COPY app-a/ app-a/
+COPY app-b/ app-b/
+COPY contracts/ contracts/
+COPY tests/ tests/
+COPY pytest.ini .
+
+CMD ["python", "-m", "pytest", "-m", "integration", "tests", "-v"]

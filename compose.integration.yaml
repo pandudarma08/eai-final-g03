@@ -1,0 +1,34 @@
+services:
+  rabbitmq:
+    ports: !override []
+
+  app-a:
+    ports: !override []
+
+  app-b:
+    ports: !override []
+
+  integration-tests:
+    build:
+      context: .
+      dockerfile: Dockerfile.integration
+    environment:
+      APP_A_BASE_URL: http://app-a:8000
+      APP_B_BASE_URL: http://app-b:8000
+      APP_B_GRPC_URL: app-b:50051
+      RABBITMQ_MANAGEMENT_URL: http://rabbitmq:15672
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASS: ${RABBITMQ_PASS}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672/
+      COMMAND_QUEUE: ${COMMAND_QUEUE}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      BOOKING_EVENTS_TOPIC: ${BOOKING_EVENTS_TOPIC}
+      BOOKING_EVENTS_DLQ_TOPIC: ${BOOKING_EVENTS_TOPIC}.dlq
+      BOOKING_EVENTS_GROUP: ${BOOKING_EVENTS_GROUP}
+      INTEGRATION_TIMEOUT_SECONDS: "45"
+      RUN_INTEGRATION_TESTS: "1"
+    depends_on:
+      app-a:
+        condition: service_healthy
+      app-b:
+        condition: service_healthy
