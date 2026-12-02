@@ -11,7 +11,7 @@
 | Docker | 29.9.3 |
 | Docker Compose | v5.7.0 |
 | Python host | 3.15.2 |
-| Basis commit `main` | `25ec009` |
+| Basis commit `main` | `7f9cf7b` |
 | RabbitMQ | `rabbitmq:3.13-management-alpine` |
 | Kafka | `apache/kafka:3.9.0` |
 
@@ -149,4 +149,6 @@ eai.commands.process-booking.retry: 0 pesan
 
 ## Status Windows
 
-Fresh-clone test di laptop Windows teman belum dijalankan. Pengujian Windows dilakukan setelah repository Mac stabil dan seluruh test di Mac lulus.
+Validasi Windows tidak dilakukan pada tahap ini. Seluruh unit test, integration test, dan demo tiga skenario kegagalan divalidasi pada Mac.
+
+Repository dapat di-clone dan dijalankan dengan Docker Compose, tetapi hasil fresh-clone pada laptop Windows tidak dicatat sebagai bukti pengujian.
