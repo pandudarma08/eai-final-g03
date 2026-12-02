@@ -149,6 +149,17 @@ eai.commands.process-booking.retry: 0 pesan
 
 ## Status Windows
 
-Validasi Windows tidak dilakukan pada tahap ini. Seluruh unit test, integration test, dan demo tiga skenario kegagalan divalidasi pada Mac.
+Validasi Windows dilanjutkan pada laptop anggota. Setup fresh-clone sudah terverifikasi:
 
-Repository dapat di-clone dan dijalankan dengan Docker Compose, tetapi hasil fresh-clone pada laptop Windows tidak dicatat sebagai bukti pengujian.
+| Item | Value |
+| --- | --- |
+| Pengguna | Anisa |
+| Lingkungan | WSL2 Ubuntu |
+| Kernel | `Linux Anisa 6.18.58.1-microsoft-standard-WSL2` |
+| Arsitektur | x86_64 |
+| Docker | 29.9.2 |
+| Docker Compose | v5.6.1 |
+| Commit | `7f9cf7b` |
+| Status service | `app-a`, `app-b`, `kafka`, `rabbitmq` healthy |
+
+Bukti unit test, integration test, UI, dan RabbitMQ pada Windows masih menunggu hasil pengujian lanjutan dan akan dicatat setelah lengkap.
