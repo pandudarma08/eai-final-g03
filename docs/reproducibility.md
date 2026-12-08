@@ -11,7 +11,7 @@
 | Docker | 29.9.3 |
 | Docker Compose | v5.7.0 |
 | Python host | 3.15.2 |
-| Basis commit `main` | `7f9cf7b` |
+| Basis commit `main` | `ee99f80` |
 | RabbitMQ | `rabbitmq:3.13-management-alpine` |
 | Kafka | `apache/kafka:3.9.0` |
 
