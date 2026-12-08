@@ -33,6 +33,8 @@ ROOM_GRPC_ADDRESS = os.getenv(
     "app-b:50051",
 )
 
+COMMAND_SCHEMA_VERSION = 1
+
 
 class Room(BaseModel):
     id: str
@@ -55,6 +57,7 @@ class BookingRequest(BaseModel):
 
 class BookingResult(BaseModel):
     transaction_id: str
+    correlation_id: str
     status: str
 
 
@@ -182,10 +185,13 @@ def book_room(request: BookingRequest):
 
     transaction_id = str(uuid4())
     booking_id = str(uuid4())
+    correlation_id = str(uuid4())
 
     command = {
         "message_id": str(uuid4()),
         "transaction_id": transaction_id,
+        "correlation_id": correlation_id,
+        "schema_version": COMMAND_SCHEMA_VERSION,
         "type": "ProcessBooking",
         "occurred_at": datetime.now(timezone.utc).isoformat(),
         "payload": {
@@ -201,6 +207,7 @@ def book_room(request: BookingRequest):
 
     return BookingResult(
         transaction_id=transaction_id,
+        correlation_id=correlation_id,
         status="pending",
     )
 

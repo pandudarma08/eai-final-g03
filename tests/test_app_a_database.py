@@ -8,6 +8,8 @@ def make_command():
     return {
         "message_id": str(uuid4()),
         "transaction_id": str(uuid4()),
+        "correlation_id": str(uuid4()),
+        "schema_version": 1,
         "type": "ProcessBooking",
         "occurred_at": "2026-11-29T00:00:00+00:00",
         "payload": {
@@ -25,6 +27,8 @@ def make_event(command, version=1, status="confirmed"):
         "event_id": str(uuid4()),
         "type": "BookingStatusChanged",
         "transaction_id": command["transaction_id"],
+        "correlation_id": command["correlation_id"],
+        "schema_version": command["schema_version"],
         "occurred_at": "2026-11-29T00:00:00+00:00",
         "aggregate_version": version,
         "payload": {

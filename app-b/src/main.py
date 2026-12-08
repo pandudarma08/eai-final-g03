@@ -1,11 +1,15 @@
 import asyncio
+import os
+import secrets
 import socket
 from concurrent import futures
 from contextlib import asynccontextmanager, suppress
 from datetime import date, time
+from pathlib import Path
 
 import grpc
-from fastapi import FastAPI
+from fastapi import FastAPI, Header, HTTPException
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from consumer import (
     consume_commands,
@@ -25,6 +29,8 @@ from database import (
     init_db,
 )
 
+OPERATOR_TOKEN = os.getenv("OPERATOR_TOKEN", "").strip()
+
 
 class Room(BaseModel):
     id: str
@@ -41,6 +47,7 @@ class Booking(BaseModel):
     start_time: time
     end_time: time
     status: str
+    correlation_id: str | None = None
 
 
 class WorkerStatus(BaseModel):
@@ -109,6 +116,26 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Pengelola Ruang API", lifespan=lifespan)
 
 
+def require_operator(authorization: str | None):
+    if not OPERATOR_TOKEN:
+        raise HTTPException(
+            status_code=503,
+            detail="OPERATOR_TOKEN belum dikonfigurasi",
+        )
+
+    scheme, _, token = (authorization or "").partition(" ")
+
+    if scheme.lower() != "bearer" or not secrets.compare_digest(
+        token.strip(),
+        OPERATOR_TOKEN,
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Token operator tidak valid",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
 @app.get("/health")
 def health():
     check_database()
@@ -128,17 +155,35 @@ def bookings():
 
 
 @app.get("/v1/worker/status", response_model=WorkerStatus)
-async def worker_status():
+async def worker_status(
+    authorization: str | None = Header(default=None),
+):
+    require_operator(authorization)
     return WorkerStatus(running=worker_is_running())
 
 
 @app.post("/v1/worker/pause", response_model=WorkerStatus)
-async def worker_pause():
+async def worker_pause(
+    authorization: str | None = Header(default=None),
+):
+    require_operator(authorization)
     pause_command_worker()
     return WorkerStatus(running=worker_is_running())
 
 
 @app.post("/v1/worker/resume", response_model=WorkerStatus)
-async def worker_resume():
+async def worker_resume(
+    authorization: str | None = Header(default=None),
+):
+    require_operator(authorization)
     resume_command_worker()
     return WorkerStatus(running=worker_is_running())
+
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+app.mount(
+    "/",
+    StaticFiles(directory=STATIC_DIR, html=True),
+    name="static",
+)

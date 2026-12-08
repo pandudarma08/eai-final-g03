@@ -31,6 +31,7 @@ App A processed events + SQLite booking status
 | --- | --- |
 | UI App A | `http://127.0.0.1:8001/` |
 | App A API | `http://127.0.0.1:8001/v1/rooms` |
+| UI App B | `http://127.0.0.1:8002/` |
 | App B API | `http://127.0.0.1:8002/v1/rooms` |
 | RabbitMQ management | `http://127.0.0.1:15672/` |
 
@@ -79,9 +80,11 @@ docker compose stop
 - `GET /health`
 - `GET /v1/rooms`
 - `GET /v1/bookings`
-- `GET /v1/worker/status`
-- `POST /v1/worker/pause`
-- `POST /v1/worker/resume`
+- `GET /v1/worker/status` — butuh `Authorization: Bearer <OPERATOR_TOKEN>`
+- `POST /v1/worker/pause` — butuh `Authorization: Bearer <OPERATOR_TOKEN>`
+- `POST /v1/worker/resume` — butuh `Authorization: Bearer <OPERATOR_TOKEN>`
+
+Token operator diambil dari `.env`. Jika token tidak dikirim atau salah, API mengembalikan `401`. Jika `OPERATOR_TOKEN` kosong, API menolak dengan `503`.
 
 ## UI App A
 
@@ -91,6 +94,30 @@ docker compose stop
 - Menyimpan Transaction ID agar tetap terlihat setelah booking dibuat.
 - Mengecek status secara manual menggunakan tombol **Cek Status**.
 - Menampilkan setiap booking sebagai kartu history terpisah.
+
+## UI App B
+
+- Menampilkan daftar ruangan dan booking dari database App B.
+- Menyimpan token operator hanya pada `sessionStorage` browser.
+- Membuka kontrol worker untuk pause, resume, dan cek status.
+- Menampilkan `correlation_id` pada tabel booking.
+
+## Kontrak Pesan
+
+Command `ProcessBooking` dan event `BookingStatusChanged` memakai:
+
+- `schema_version` untuk mengunci versi kontrak pesan.
+- `correlation_id` untuk menelusuri satu alur booking lintas service.
+- `transaction_id` sebagai kunci agregat status booking.
+- `aggregate_version` sebagai version guard pada App A.
+
+## Operasional
+
+Panduan backup SQLite, restore, rollback, pembacaan DLQ, recovery command, dan replay Kafka tersedia di:
+
+```text
+docs/operations.md
+```
 
 ## Pengujian
 
@@ -122,11 +149,13 @@ docker compose \
 
 Integration test mencakup:
 
-- health dan konsistensi daftar ruang;
+- health dan konsistensi daftar 12 ruangan;
 - panggilan gRPC langsung ke App B;
 - alur REST `pending` menjadi `confirmed`;
+- propagation `correlation_id` ke App B dan event Kafka;
 - RabbitMQ DLQ untuk command invalid;
-- pause/resume worker RabbitMQ;
+- pause/resume worker RabbitMQ dengan token operator;
+- penolakan endpoint operator tanpa token;
 - replay Kafka dengan consumer group baru;
 - Kafka DLQ untuk event transaksi asing;
 - dedupikasi command yang dikirim berulang.
