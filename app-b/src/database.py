@@ -7,6 +7,8 @@ from uuid import UUID, uuid4
 
 DB_PATH = Path(os.getenv("DATABASE_PATH", "data/rooms.db"))
 
+COMMAND_SCHEMA_VERSION = 1
+
 
 def init_db() -> None:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -32,6 +34,16 @@ def init_db() -> None:
             [
                 ("R01", "Ruang Rapat Utama", 12, "Lantai 1"),
                 ("R02", "Ruang Diskusi", 6, "Lantai 2"),
+                ("R03", "Ruang Rapat Kecil", 4, "Lantai 1"),
+                ("R04", "Ruang Workshop", 20, "Lantai 2"),
+                ("R05", "Ruang Presentasi", 15, "Lantai 3"),
+                ("R06", "Ruang Seminar Kecil", 8, "Lantai 3"),
+                ("R07", "Ruang Kolaborasi", 10, "Lantai 4"),
+                ("R08", "Ruang Wawancara", 4, "Lantai 4"),
+                ("R09", "Ruang Training", 25, "Lantai 5"),
+                ("R10", "Ruang Board", 14, "Lantai 5"),
+                ("R11", "Ruang Multimedia", 12, "Lantai 6"),
+                ("R12", "Ruang Tenang", 2, "Lantai 6"),
             ],
         )
 
@@ -46,6 +58,7 @@ def init_db() -> None:
                 end_time TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'pending',
                 aggregate_version INTEGER NOT NULL DEFAULT 0,
+                correlation_id TEXT,
                 FOREIGN KEY (room_id) REFERENCES rooms(id)
             )
             """
@@ -64,6 +77,11 @@ def init_db() -> None:
         if "aggregate_version" not in columns:
             connection.execute(
                 "ALTER TABLE bookings ADD COLUMN aggregate_version INTEGER NOT NULL DEFAULT 0"
+            )
+
+        if "correlation_id" not in columns:
+            connection.execute(
+                "ALTER TABLE bookings ADD COLUMN correlation_id TEXT"
             )
 
         connection.execute(
@@ -117,7 +135,7 @@ def get_bookings() -> list[dict]:
         rows = connection.execute(
             """
             SELECT id, transaction_id, room_id, booking_date,
-                   start_time, end_time, status
+                   start_time, end_time, status, correlation_id
             FROM bookings
             ORDER BY booking_date, start_time
             """
@@ -192,16 +210,26 @@ def process_command(command: dict) -> bool:
     if not isinstance(command, dict) or command.get("type") != "ProcessBooking":
         raise ValueError("Invalid command type")
 
+    schema_version = command.get("schema_version")
+    if (
+        not isinstance(schema_version, int)
+        or isinstance(schema_version, bool)
+        or schema_version != COMMAND_SCHEMA_VERSION
+    ):
+        raise ValueError("Unsupported command schema_version")
+
     payload = command.get("payload")
     if not isinstance(payload, dict):
         raise ValueError("Invalid command payload")
 
     message_id = str(command["message_id"])
     transaction_id = str(command["transaction_id"])
+    correlation_id = str(command["correlation_id"])
     booking_id = str(payload["booking_id"])
 
     UUID(message_id)
     UUID(transaction_id)
+    UUID(correlation_id)
     UUID(booking_id)
 
     booking_date = date.fromisoformat(payload["booking_date"]).isoformat()
@@ -289,9 +317,10 @@ def process_command(command: dict) -> bool:
                 start_time,
                 end_time,
                 status,
-                aggregate_version
+                aggregate_version,
+                correlation_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
             """,
             (
                 booking_id,
@@ -301,6 +330,7 @@ def process_command(command: dict) -> bool:
                 start_time_text,
                 end_time_text,
                 status,
+                correlation_id,
             ),
         )
 
@@ -320,6 +350,8 @@ def process_command(command: dict) -> bool:
             "event_id": str(uuid4()),
             "type": "BookingStatusChanged",
             "transaction_id": transaction_id,
+            "correlation_id": correlation_id,
+            "schema_version": COMMAND_SCHEMA_VERSION,
             "occurred_at": received_at,
             "aggregate_version": 1,
             "payload": {

@@ -54,8 +54,12 @@ BOOKING_EVENTS_DLQ_TOPIC = os.getenv(
     f"{BOOKING_EVENTS_TOPIC}.dlq",
 )
 
+OPERATOR_TOKEN = os.getenv("OPERATOR_TOKEN", "ganti_token_operator_lokal")
+
 RABBITMQ_DLQ_QUEUE = f"{COMMAND_QUEUE}.dlq"
 TIMEOUT_SECONDS = float(os.getenv("INTEGRATION_TIMEOUT_SECONDS", "45"))
+
+EXPECTED_ROOM_IDS = {f"R{index:02d}" for index in range(1, 13)}
 
 
 @pytest.fixture(scope="module")
@@ -76,9 +80,14 @@ def rabbit_client():
         yield client
 
 
+@pytest.fixture(scope="module")
+def operator_headers():
+    return {"Authorization": f"Bearer {OPERATOR_TOKEN}"}
+
+
 @pytest.fixture(autouse=True)
-def ensure_worker_running(app_b_client):
-    response = app_b_client.post("/v1/worker/resume")
+def ensure_worker_running(app_b_client, operator_headers):
+    response = app_b_client.post("/v1/worker/resume", headers=operator_headers)
     response.raise_for_status()
     yield
 
@@ -146,7 +155,7 @@ def pick_available_room(app_a_client):
     raise AssertionError("Tidak menemukan kombinasi ruang dan slot yang tersedia")
 
 
-def post_booking(app_a_client, room_id, slot):
+def post_booking_result(app_a_client, room_id, slot):
     response = app_a_client.post(
         "/v1/bookings",
         json={
@@ -158,8 +167,13 @@ def post_booking(app_a_client, room_id, slot):
 
     data = response.json()
     assert data["status"] == "pending"
+    uuid.UUID(data["correlation_id"])
 
-    return data["transaction_id"]
+    return data
+
+
+def post_booking(app_a_client, room_id, slot):
+    return post_booking_result(app_a_client, room_id, slot)["transaction_id"]
 
 
 def get_booking_detail(app_a_client, transaction_id):
@@ -213,6 +227,8 @@ def make_command(room_id, slot=None):
     return {
         "message_id": str(uuid.uuid4()),
         "transaction_id": str(uuid.uuid4()),
+        "correlation_id": str(uuid.uuid4()),
+        "schema_version": 1,
         "type": "ProcessBooking",
         "occurred_at": datetime.now(timezone.utc).isoformat(),
         "payload": {
@@ -247,7 +263,7 @@ def rabbit_publish(client, queue, payload, message_id=None):
     assert response.json().get("routed") is True, response.text
 
 
-def rabbit_queue_messages(client, queue):
+def rabbit_queue_counts(client, queue):
     encoded_queue = urllib.parse.quote(queue, safe="")
     response = client.get(
         f"{RABBITMQ_MANAGEMENT_URL}/api/queues/%2F/{encoded_queue}",
@@ -255,11 +271,20 @@ def rabbit_queue_messages(client, queue):
     )
 
     if response.status_code == 404:
-        return 0
+        return 0, 0
 
     response.raise_for_status()
+    data = response.json()
 
-    return int(response.json().get("messages", 0))
+    return (
+        int(data.get("messages", 0)),
+        int(data.get("messages_unacknowledged", 0)),
+    )
+
+
+def rabbit_queue_total(client, queue):
+    queued, unacked = rabbit_queue_counts(client, queue)
+    return queued + unacked
 
 
 async def _read_kafka_record(topic, transaction_id, timeout_seconds):
@@ -348,7 +373,7 @@ def test_services_are_healthy_and_share_room_data(app_a_client, app_b_client):
     app_a_rooms.raise_for_status()
     app_b_rooms.raise_for_status()
 
-    assert {room["id"] for room in app_a_rooms.json()} == {"R01", "R02"}
+    assert {room["id"] for room in app_a_rooms.json()} == EXPECTED_ROOM_IDS
     assert app_a_rooms.json() == app_b_rooms.json()
 
 
@@ -374,7 +399,10 @@ def test_direct_grpc_check_slot_availability(app_a_client):
 
 def test_booking_flow_updates_both_services(app_a_client, app_b_client):
     room_id, slot = pick_available_room(app_a_client)
-    transaction_id = post_booking(app_a_client, room_id, slot)
+    result = post_booking_result(app_a_client, room_id, slot)
+
+    transaction_id = result["transaction_id"]
+    correlation_id = result["correlation_id"]
 
     assert wait_for_booking_processed(app_a_client, transaction_id) == "confirmed"
 
@@ -384,6 +412,7 @@ def test_booking_flow_updates_both_services(app_a_client, app_b_client):
 
     app_b_booking = wait_for_app_b_booking(app_b_client, transaction_id)
     assert app_b_booking["status"] == "confirmed"
+    assert app_b_booking["correlation_id"] == correlation_id
 
     history = {
         booking["transaction_id"]
@@ -392,8 +421,19 @@ def test_booking_flow_updates_both_services(app_a_client, app_b_client):
     assert transaction_id in history
 
 
+def test_worker_control_requires_operator_token(app_b_client):
+    unauthenticated = app_b_client.get("/v1/worker/status")
+    assert unauthenticated.status_code == 401
+
+    wrong_token = app_b_client.post(
+        "/v1/worker/resume",
+        headers={"Authorization": "Bearer token-salah"},
+    )
+    assert wrong_token.status_code == 401
+
+
 def test_invalid_command_rabbitmq_goes_to_dlq(rabbit_client):
-    before = rabbit_queue_messages(rabbit_client, RABBITMQ_DLQ_QUEUE)
+    before = rabbit_queue_total(rabbit_client, RABBITMQ_DLQ_QUEUE)
 
     rabbit_publish(
         rabbit_client,
@@ -402,7 +442,7 @@ def test_invalid_command_rabbitmq_goes_to_dlq(rabbit_client):
     )
 
     wait_until(
-        lambda: rabbit_queue_messages(rabbit_client, RABBITMQ_DLQ_QUEUE) >= before + 1,
+        lambda: rabbit_queue_total(rabbit_client, RABBITMQ_DLQ_QUEUE) >= before + 1,
         "command invalid belum masuk RabbitMQ DLQ",
     )
 
@@ -411,22 +451,23 @@ def test_worker_pause_and_resume_delays_booking(
     app_a_client,
     app_b_client,
     rabbit_client,
+    operator_headers,
 ):
-    initial_status = app_b_client.get("/v1/worker/status")
+    initial_status = app_b_client.get("/v1/worker/status", headers=operator_headers)
     initial_status.raise_for_status()
     assert initial_status.json() == {"running": True}
 
-    paused = app_b_client.post("/v1/worker/pause")
+    paused = app_b_client.post("/v1/worker/pause", headers=operator_headers)
     paused.raise_for_status()
     assert paused.json() == {"running": False}
 
     try:
         room_id, slot = pick_available_room(app_a_client)
-        baseline_messages = rabbit_queue_messages(rabbit_client, COMMAND_QUEUE)
+        baseline_messages = rabbit_queue_total(rabbit_client, COMMAND_QUEUE)
         transaction_id = post_booking(app_a_client, room_id, slot)
 
         wait_until(
-            lambda: rabbit_queue_messages(rabbit_client, COMMAND_QUEUE)
+            lambda: rabbit_queue_total(rabbit_client, COMMAND_QUEUE)
             >= baseline_messages + 1,
             "command booking belum masuk RabbitMQ saat worker paused",
         )
@@ -436,18 +477,24 @@ def test_worker_pause_and_resume_delays_booking(
         assert app_a_booking["status"] == "pending"
         assert find_app_b_booking(app_b_client, transaction_id) is None
 
-        resumed = app_b_client.post("/v1/worker/resume")
+        resumed = app_b_client.post("/v1/worker/resume", headers=operator_headers)
         resumed.raise_for_status()
         assert resumed.json() == {"running": True}
 
         assert wait_for_booking_processed(app_a_client, transaction_id) == "confirmed"
     finally:
-        app_b_client.post("/v1/worker/resume").raise_for_status()
+        app_b_client.post(
+            "/v1/worker/resume",
+            headers=operator_headers,
+        ).raise_for_status()
 
 
 def test_kafka_event_can_be_replayed_with_new_consumer_group(app_a_client):
     room_id, slot = pick_available_room(app_a_client)
-    transaction_id = post_booking(app_a_client, room_id, slot)
+    result = post_booking_result(app_a_client, room_id, slot)
+
+    transaction_id = result["transaction_id"]
+    correlation_id = result["correlation_id"]
 
     assert wait_for_booking_processed(app_a_client, transaction_id) == "confirmed"
 
@@ -457,6 +504,8 @@ def test_kafka_event_can_be_replayed_with_new_consumer_group(app_a_client):
 
     event = json.loads(record.value)
     assert event["transaction_id"] == transaction_id
+    assert event["correlation_id"] == correlation_id
+    assert event["schema_version"] == 1
     assert event["type"] == "BookingStatusChanged"
     assert event["payload"]["status"] == "confirmed"
 
@@ -467,6 +516,7 @@ def test_unknown_room_event_is_forwarded_to_kafka_dlq(
 ):
     command = make_command("R99")
     transaction_id = command["transaction_id"]
+    correlation_id = command["correlation_id"]
 
     rabbit_publish(
         rabbit_client,
@@ -477,10 +527,15 @@ def test_unknown_room_event_is_forwarded_to_kafka_dlq(
 
     app_b_booking = wait_for_app_b_booking(app_b_client, transaction_id)
     assert app_b_booking["status"] == "rejected"
+    assert app_b_booking["correlation_id"] == correlation_id
 
     main_record = poll_kafka_record(BOOKING_EVENTS_TOPIC, transaction_id)
     assert main_record is not None
-    assert json.loads(main_record.value)["payload"]["status"] == "rejected"
+
+    main_event = json.loads(main_record.value)
+    assert main_event["correlation_id"] == correlation_id
+    assert main_event["schema_version"] == 1
+    assert main_event["payload"]["status"] == "rejected"
 
     dlq_record = poll_kafka_record(BOOKING_EVENTS_DLQ_TOPIC, transaction_id)
     assert dlq_record is not None
@@ -488,6 +543,8 @@ def test_unknown_room_event_is_forwarded_to_kafka_dlq(
 
     dlq_event = json.loads(dlq_record.value)
     assert dlq_event["transaction_id"] == transaction_id
+    assert dlq_event["correlation_id"] == correlation_id
+    assert dlq_event["schema_version"] == 1
     assert dlq_event["payload"]["status"] == "rejected"
 
 
