@@ -6,20 +6,21 @@
   <title>Pemesanan Ruang</title>
   <style>
     :root {
-      --bg: #f4f0e8;
+      --bg: #f5f3ec;
       --surface: #ffffff;
-      --ink: #000000;
-      --muted: #333333;
-      --accent: #ffde59;
-      --accent-hover: #ffd000;
-      --selected: #a3e635;
-      --secondary: #93c5fd;
-      --success-bg: #86efac;
-      --error-bg: #fca5a5;
-      --pending-bg: #fde047;
-      --border: 3px solid #000000;
-      --shadow: 6px 6px 0 #000000;
-      --shadow-sm: 4px 4px 0 #000000;
+      --ink: #0a0a0a;
+      --muted: #3f3f46;
+      --neon-lime: #ccff00;
+      --neon-lime-hover: #b8e600;
+      --neon-cyan: #00f0ff;
+      --neon-cyan-hover: #00d4e0;
+      --success-bg: #b8ff3b;
+      --error-bg: #ff6b6b;
+      --pending-bg: #ffe600;
+      --border: 3px solid #0a0a0a;
+      --border-thin: 2px solid #0a0a0a;
+      --shadow: 5px 5px 0 #0a0a0a;
+      --shadow-sm: 3px 3px 0 #0a0a0a;
     }
 
     * {
@@ -27,79 +28,82 @@
     }
 
     body {
-      font-family: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
-      max-width: 840px;
-      margin: 40px auto;
-      padding: 0 20px 48px;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 32px 20px 56px;
       background-color: var(--bg);
-      background-image:
-        linear-gradient(to right, rgba(0, 0, 0, 0.06) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(0, 0, 0, 0.06) 1px, transparent 1px);
-      background-size: 24px 24px;
       color: var(--ink);
-      line-height: 1.45;
+      line-height: 1.5;
+    }
+
+    header {
+      margin-bottom: 28px;
+      padding-bottom: 20px;
+      border-bottom: var(--border);
     }
 
     h1 {
       display: inline-block;
-      margin: 0 0 12px;
-      padding: 10px 18px;
-      background: var(--accent);
+      margin: 0 0 10px;
+      padding: 8px 16px;
+      background: var(--neon-lime);
       border: var(--border);
       box-shadow: var(--shadow);
-      font-size: 2rem;
+      font-size: clamp(1.6rem, 4vw, 2.2rem);
       font-weight: 900;
       letter-spacing: -0.02em;
       text-transform: uppercase;
     }
 
     .subtitle {
-      margin: 0 0 28px;
-      padding: 8px 12px;
-      background: var(--surface);
-      border: var(--border);
-      box-shadow: var(--shadow-sm);
-      font-family: "Courier New", Courier, monospace;
-      font-weight: 700;
-      font-size: 0.95rem;
-      color: var(--ink);
+      margin: 8px 0 0;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--muted);
     }
 
     .card {
       background: var(--surface);
       padding: 24px;
-      margin-bottom: 28px;
+      margin-bottom: 24px;
       border: var(--border);
-      border-radius: 0;
+    }
+
+    .card-primary {
       box-shadow: var(--shadow);
     }
 
     .card h2 {
       display: inline-block;
       margin: 0 0 18px;
-      padding: 6px 12px;
+      padding: 5px 12px;
       background: var(--ink);
-      color: var(--surface);
-      font-size: 1.05rem;
-      font-weight: 900;
-      letter-spacing: 0.05em;
+      color: var(--neon-lime);
+      font-size: 1rem;
+      font-weight: 800;
       text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
     }
 
     label {
       display: block;
       margin-top: 16px;
-      font-family: "Courier New", Courier, monospace;
       font-weight: 700;
-      font-size: 0.9rem;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+      font-size: 0.92rem;
     }
 
     input,
     button {
       width: 100%;
-      padding: 12px 14px;
+      min-height: 44px;
+      padding: 10px 14px;
       margin-top: 6px;
       border: var(--border);
       border-radius: 0;
@@ -109,45 +113,48 @@
 
     input {
       background: var(--surface);
-      font-family: "Courier New", Courier, monospace;
-      font-weight: 700;
-      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.1s ease;
+      font-weight: 600;
+      transition: background-color 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    input:focus-visible,
+    button:focus-visible {
+      outline: 3px solid var(--ink);
+      outline-offset: 3px;
     }
 
     input:focus {
-      outline: none;
-      background: #fffbeb;
+      background: #fefce8;
       box-shadow: var(--shadow-sm);
-      transform: translate(-2px, -2px);
     }
 
     button {
       margin-top: 22px;
-      background: var(--accent);
+      background: var(--neon-lime);
       color: var(--ink);
-      font-weight: 900;
+      font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.03em;
       box-shadow: var(--shadow-sm);
       cursor: pointer;
       transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.1s ease;
     }
 
     button:hover:not(:disabled) {
-      background: var(--accent-hover);
+      background: var(--neon-lime-hover);
       transform: translate(-2px, -2px);
-      box-shadow: 6px 6px 0 var(--ink);
+      box-shadow: var(--shadow);
     }
 
     button:active:not(:disabled) {
-      transform: translate(3px, 3px);
+      transform: translate(2px, 2px);
       box-shadow: 1px 1px 0 var(--ink);
     }
 
     button:disabled {
-      background: #d4d4d8;
+      background: #e4e4e7;
       color: #52525b;
-      box-shadow: 2px 2px 0 var(--ink);
+      box-shadow: none;
       cursor: not-allowed;
       transform: none;
     }
@@ -155,7 +162,7 @@
     .room-options {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 16px;
+      gap: 14px;
     }
 
     .room-option {
@@ -167,18 +174,18 @@
       text-align: left;
       text-transform: none;
       letter-spacing: normal;
-      box-shadow: var(--shadow-sm);
+      box-shadow: none;
     }
 
     .room-option:hover:not(:disabled) {
-      background: #fef9c3;
-      border-color: var(--ink);
+      background: #f7fee7;
+      transform: translate(-2px, -2px);
+      box-shadow: var(--shadow-sm);
     }
 
     .room-option.selected {
-      background: var(--selected);
-      border-color: var(--ink);
-      box-shadow: 6px 6px 0 var(--ink);
+      background: var(--neon-lime);
+      box-shadow: var(--shadow);
       transform: translate(-2px, -2px);
     }
 
@@ -188,54 +195,51 @@
     }
 
     .room-option strong {
-      margin-bottom: 8px;
-      font-size: 1.05rem;
-      font-weight: 900;
-      text-transform: uppercase;
+      margin-bottom: 6px;
+      font-size: 1.02rem;
+      font-weight: 800;
     }
 
     .room-option span {
-      margin-top: 4px;
-      color: var(--muted);
-      font-family: "Courier New", Courier, monospace;
-      font-weight: 700;
-      font-size: 0.85rem;
+      margin-top: 3px;
+      color: var(--ink);
+      font-size: 0.88rem;
+      font-weight: 500;
     }
 
     .field-help {
       margin: 8px 0 0;
-      font-family: "Courier New", Courier, monospace;
-      font-weight: 700;
+      font-weight: 600;
       color: var(--muted);
-      font-size: 0.85rem;
+      font-size: 0.86rem;
     }
 
     .field-help.error {
-      color: #b91c1c;
+      color: #991b1b;
     }
 
     .field-help.success {
-      color: #15803d;
+      color: #14532d;
     }
 
     .secondary-button {
       margin-top: 14px;
-      background: var(--secondary);
+      background: var(--neon-cyan);
       color: var(--ink);
     }
 
     .secondary-button:hover:not(:disabled) {
-      background: #60a5fa;
+      background: var(--neon-cyan-hover);
     }
 
     #transaction-id {
       margin-top: 18px;
       padding: 12px 14px;
-      border: var(--border);
+      border: var(--border-thin);
       border-style: dashed;
-      border-radius: 0;
-      background: #e0f2fe;
-      font-family: "Courier New", Courier, monospace;
+      background: #ecfeff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9rem;
       font-weight: 700;
       overflow-wrap: anywhere;
     }
@@ -248,10 +252,8 @@
       margin-top: 16px;
       padding: 12px 14px;
       border: var(--border);
-      border-radius: 0;
       background: #e4e4e7;
       font-weight: 700;
-      box-shadow: var(--shadow-sm);
     }
 
     #message:empty {
@@ -274,18 +276,19 @@
     }
 
     .booking-item {
-      border: var(--border);
-      border-radius: 0;
+      border: var(--border-thin);
       padding: 16px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       background: var(--bg);
-      box-shadow: var(--shadow-sm);
+    }
+
+    .booking-item:last-child {
+      margin-bottom: 0;
     }
 
     .booking-item p {
-      margin: 6px 0;
-      font-family: "Courier New", Courier, monospace;
-      font-size: 0.9rem;
+      margin: 5px 0;
+      font-size: 0.92rem;
       overflow-wrap: anywhere;
     }
 
@@ -294,69 +297,105 @@
     .booking-item p.pending {
       display: inline-block;
       margin-top: 10px;
-      padding: 6px 12px;
-      border: var(--border);
-      border-radius: 0;
-      font-family: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
-      font-weight: 900;
+      padding: 5px 10px;
+      border: var(--border-thin);
+      font-weight: 800;
       text-transform: uppercase;
       font-size: 0.8rem;
-      letter-spacing: 0.04em;
+    }
+
+    @media (max-width: 640px) {
+      body {
+        padding: 20px 14px 40px;
+      }
+
+      .card {
+        padding: 18px;
+      }
+
+      .form-row {
+        grid-template-columns: 1fr;
+        gap: 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      input,
+      button {
+        transition: none;
+      }
+
+      button:hover:not(:disabled),
+      button:active:not(:disabled),
+      .room-option:hover:not(:disabled),
+      .room-option.selected {
+        transform: none;
+      }
     }
   </style>
 </head>
 <body>
-  <h1>Pemesanan Ruang</h1>
-  <p class="subtitle">Pilih kategori ruang dan masukkan jumlah peserta.</p>
+  <header>
+    <h1>Pemesanan Ruang</h1>
+    <p class="subtitle">Pilih kategori ruang dan masukkan jumlah peserta.</p>
+  </header>
 
-  <div class="card">
-    <h2>Kategori Ruang</h2>
-    <div id="rooms" class="room-options">Memuat daftar ruang...</div>
-  </div>
+  <main>
+    <section class="card">
+      <h2>Kategori Ruang</h2>
+      <div id="rooms" class="room-options">Memuat daftar ruang...</div>
+    </section>
 
-  <div class="card">
-    <h2>Buat Pemesanan</h2>
+    <section class="card card-primary">
+      <h2>Buat Pemesanan</h2>
 
-    <form id="booking-form">
-      <input id="room_id" name="room_id" type="hidden" required>
+      <form id="booking-form">
+        <input id="room_id" name="room_id" type="hidden" required>
 
-      <label for="participant_count">Jumlah peserta</label>
-      <input
-        id="participant_count"
-        name="participant_count"
-        type="number"
-        min="1"
-        step="1"
-        value="1"
-        required
-      >
-      <p id="participant-help" class="field-help">
-        Jumlah peserta digunakan untuk memeriksa kapasitas ruang.
-      </p>
+        <label for="participant_count">Jumlah peserta</label>
+        <input
+          id="participant_count"
+          name="participant_count"
+          type="number"
+          min="1"
+          step="1"
+          value="1"
+          required
+        >
+        <p id="participant-help" class="field-help">
+          Jumlah peserta digunakan untuk memeriksa kapasitas ruang.
+        </p>
 
-      <label for="booking_date">Tanggal</label>
-      <input id="booking_date" name="booking_date" type="date" required>
+        <div class="form-row">
+          <div>
+            <label for="booking_date">Tanggal</label>
+            <input id="booking_date" name="booking_date" type="date" required>
+          </div>
+          <div>
+            <label for="start_time">Jam mulai</label>
+            <input id="start_time" name="start_time" type="time" required>
+          </div>
+          <div>
+            <label for="end_time">Jam selesai</label>
+            <input id="end_time" name="end_time" type="time" required>
+          </div>
+        </div>
 
-      <label for="start_time">Jam mulai</label>
-      <input id="start_time" name="start_time" type="time" required>
+        <button id="submit-booking" type="submit">Pesan Ruang</button>
+      </form>
 
-      <label for="end_time">Jam selesai</label>
-      <input id="end_time" name="end_time" type="time" required>
+      <div id="transaction-id"></div>
+      <div id="message" aria-live="polite"></div>
+      <button id="check-status" class="secondary-button" type="button" hidden>
+        Cek Status
+      </button>
+    </section>
 
-      <button id="submit-booking" type="submit">Pesan Ruang</button>
-    </form>
-
-    <div id="transaction-id"></div>
-    <div id="message" aria-live="polite"></div>
-    <button id="check-status" class="secondary-button" type="button" hidden>
-      Cek Status
-    </button>
-  </div>
-
-  <div class="card">
-    <h2>Riwayat Pemesanan</h2>
-    <div id="booking-history">Memuat riwayat pemesanan...</div>
-  </div>
+    <section class="card">
+      <h2>Riwayat Pemesanan</h2>
+      <div id="booking-history">Memuat riwayat pemesanan...</div>
+    </section>
+  </main>
 
   <script>
     const roomsContainer = document.querySelector("#rooms");
