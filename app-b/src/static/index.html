@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pengelola Ruang</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f3ec;
+      --surface: #ffffff;
+      --ink: #0a0a0a;
+      --muted: #3f3f46;
+      --neon-lime: #ccff00;
+      --neon-lime-hover: #b8e600;
+      --neon-cyan: #00f0ff;
+      --neon-cyan-hover: #00d4e0;
+      --ok-bg: #b8ff3b;
+      --warn-bg: #ffe600;
+      --bad-bg: #ff6b6b;
+      --border: 3px solid #0a0a0a;
+      --border-thin: 2px solid #0a0a0a;
+      --shadow: 5px 5px 0 #0a0a0a;
+      --shadow-sm: 3px 3px 0 #0a0a0a;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+
+    main {
+      width: min(1120px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 32px 0 48px;
+    }
+
+    .page-header {
+      padding-bottom: 20px;
+      border-bottom: var(--border);
+    }
+
+    h1 {
+      display: inline-block;
+      margin: 0 0 10px;
+      padding: 8px 16px;
+      background: var(--neon-lime);
+      border: var(--border);
+      box-shadow: var(--shadow);
+      font-size: clamp(1.6rem, 4vw, 2.2rem);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      text-transform: uppercase;
+    }
+
+    p {
+      margin: 0;
+      color: var(--muted);
+      font-weight: 600;
+      line-height: 1.5;
+    }
+
+    code {
+      padding: 2px 6px;
+      background: #e4e4e7;
+      border: 1px solid var(--ink);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88em;
+      color: var(--ink);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 18px;
+      margin-top: 24px;
+    }
+
+    .card,
+    .panel {
+      background: var(--surface);
+      border: var(--border);
+      border-radius: 0;
+      padding: 20px;
+    }
+
+    .card {
+      box-shadow: var(--shadow);
+    }
+
+    .panel {
+      margin-top: 20px;
+    }
+
+    .card h2,
+    .panel h2 {
+      display: inline-block;
+      margin: 0 0 14px;
+      padding: 5px 12px;
+      background: var(--ink);
+      color: var(--neon-lime);
+      font-size: 0.98rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: var(--ink);
+    }
+
+    input,
+    button {
+      min-height: 44px;
+      font: inherit;
+      border: var(--border);
+      border-radius: 0;
+      color: var(--ink);
+    }
+
+    input {
+      width: 100%;
+      padding: 0 12px;
+      background: var(--surface);
+      font-weight: 600;
+      transition: background-color 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    input:focus-visible,
+    button:focus-visible {
+      outline: 3px solid var(--ink);
+      outline-offset: 3px;
+    }
+
+    input:focus {
+      background: #fefce8;
+      box-shadow: var(--shadow-sm);
+    }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 16px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      background: var(--neon-lime);
+      color: var(--ink);
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.1s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--neon-lime-hover);
+      transform: translate(-2px, -2px);
+      box-shadow: var(--shadow);
+    }
+
+    button:active:not(:disabled) {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 var(--ink);
+    }
+
+    button.secondary {
+      background: var(--neon-cyan);
+      color: var(--ink);
+    }
+
+    button.secondary:hover:not(:disabled) {
+      background: var(--neon-cyan-hover);
+    }
+
+    button:disabled {
+      background: #e4e4e7;
+      color: #52525b;
+      box-shadow: none;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      min-height: 36px;
+      margin-top: 14px;
+      padding: 4px 12px;
+      border: var(--border-thin);
+      border-radius: 0;
+      font-weight: 800;
+      text-transform: uppercase;
+      font-size: 0.82rem;
+      background: #e4e4e7;
+      color: var(--ink);
+    }
+
+    .status.ok {
+      background: var(--ok-bg);
+      color: var(--ink);
+    }
+
+    .status.warn {
+      background: var(--warn-bg);
+      color: var(--ink);
+    }
+
+    .status.bad {
+      background: var(--bad-bg);
+      color: var(--ink);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: var(--border-thin);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 720px;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 12px 10px;
+      border-bottom: var(--border-thin);
+      border-right: 1px solid #d4d4d8;
+      vertical-align: top;
+      font-size: 0.9rem;
+    }
+
+    th:last-child,
+    td:last-child {
+      border-right: 0;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    th {
+      color: var(--neon-lime);
+      font-weight: 800;
+      text-transform: uppercase;
+      font-size: 0.82rem;
+      letter-spacing: 0.03em;
+      background: var(--ink);
+    }
+
+    td.id {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+      color: var(--ink);
+      word-break: break-all;
+    }
+
+    .message {
+      min-height: 24px;
+      margin-top: 18px;
+      padding: 10px 14px;
+      border: var(--border-thin);
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .message:empty {
+      display: none;
+    }
+
+    .empty {
+      padding: 18px;
+      border: var(--border-thin);
+      border-style: dashed;
+      color: var(--ink);
+      font-weight: 600;
+      background: var(--bg);
+    }
+
+    @media (max-width: 640px) {
+      main {
+        width: calc(100% - 24px);
+        padding: 20px 0 36px;
+      }
+
+      .card,
+      .panel {
+        padding: 16px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      input,
+      button {
+        transition: none;
+      }
+
+      button:hover:not(:disabled),
+      button:active:not(:disabled) {
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <h1>Pengelola Ruang</h1>
+      <p>Halaman operator App B untuk memantau booking dan mengendalikan worker RabbitMQ.</p>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Token Operator</h2>
+        <label for="token">OPERATOR_TOKEN</label>
+        <input id="token" type="password" placeholder="Masukkan token operator" autocomplete="off" />
+        <div class="actions">
+          <button id="save-token" type="button">Simpan Token</button>
+          <button id="clear-token" class="secondary" type="button">Hapus Token</button>
+        </div>
+        <div id="token-status" class="status warn">Token belum diisi</div>
+      </div>
+
+      <div class="card">
+        <h2>Worker Control</h2>
+        <p>Endpoint ini butuh Bearer token dari <code>OPERATOR_TOKEN</code>.</p>
+        <div id="worker-status" class="status warn">Status worker: belum dicek</div>
+        <div class="actions">
+          <button id="check-worker" type="button">Cek Worker</button>
+          <button id="pause-worker" class="secondary" type="button">Pause</button>
+          <button id="resume-worker" type="button">Resume</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Data Live</h2>
+      <div class="actions">
+        <button id="refresh" type="button">Refresh Ruangan dan Booking</button>
+      </div>
+    </div>
+
+    <section class="panel">
+      <h2>Daftar Ruangan</h2>
+      <div id="rooms-content" class="table-wrap"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Daftar Booking</h2>
+      <div id="bookings-content" class="table-wrap"></div>
+    </section>
+
+    <p id="message" class="message" aria-live="polite"></p>
+  </main>
+
+  <script>
+    const tokenInput = document.getElementById("token");
+    const tokenStatus = document.getElementById("token-status");
+    const workerStatus = document.getElementById("worker-status");
+    const message = document.getElementById("message");
+    const roomsContent = document.getElementById("rooms-content");
+    const bookingsContent = document.getElementById("bookings-content");
+
+    function setMessage(text) {
+      message.textContent = text;
+    }
+
+    function getToken() {
+      return tokenInput.value.trim() || sessionStorage.getItem("operatorToken") || "";
+    }
+
+    function updateTokenStatus() {
+      if (getToken()) {
+        tokenStatus.textContent = "Token siap dipakai";
+        tokenStatus.className = "status ok";
+      } else {
+        tokenStatus.textContent = "Token belum diisi";
+        tokenStatus.className = "status warn";
+      }
+    }
+
+    function authHeaders() {
+      const token = getToken();
+
+      if (!token) {
+        return {};
+      }
+
+      return {
+        Authorization: "Bearer " + token,
+      };
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "-")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    async function requestJson(path, options = {}) {
+      const response = await fetch(path, options);
+
+      let data = null;
+      const text = await response.text();
+
+      if (text) {
+        try {
+          data = JSON.parse(text);
+        } catch (error) {
+          data = { detail: text };
+        }
+      }
+
+      if (!response.ok) {
+        const detail = data && data.detail ? JSON.stringify(data.detail) : response.statusText;
+        throw new Error(response.status + " - " + detail);
+      }
+
+      return data;
+    }
+
+    function renderEmpty(target, text) {
+      target.innerHTML = '<div class="empty">' + escapeHtml(text) + "</div>";
+    }
+
+    function renderTable(target, rows, columns) {
+      if (!Array.isArray(rows) || rows.length === 0) {
+        renderEmpty(target, "Belum ada data.");
+        return;
+      }
+
+      const head = columns.map((column) => "<th>" + escapeHtml(column.label) + "</th>").join("");
+      const body = rows
+        .map((row) => {
+          const cells = columns
+            .map((column) => {
+              const className = column.className ? ' class="' + column.className + '"' : "";
+              return "<td" + className + ">" + escapeHtml(row[column.key]) + "</td>";
+            })
+            .join("");
+
+          return "<tr>" + cells + "</tr>";
+        })
+        .join("");
+
+      target.innerHTML =
+        "<table><thead><tr>" + head + "</tr></thead><tbody>" + body + "</tbody></table>";
+    }
+
+    async function loadRooms() {
+      try {
+        const rooms = await requestJson("/v1/rooms");
+        renderTable(roomsContent, rooms, [
+          { key: "id", label: "ID", className: "id" },
+          { key: "name", label: "Nama" },
+          { key: "capacity", label: "Kapasitas" },
+          { key: "location", label: "Lokasi" },
+        ]);
+      } catch (error) {
+        renderEmpty(roomsContent, "Gagal memuat ruangan: " + error.message);
+      }
+    }
+
+    async function loadBookings() {
+      try {
+        const bookings = await requestJson("/v1/bookings");
+        renderTable(bookingsContent, bookings, [
+          { key: "transaction_id", label: "Transaction ID", className: "id" },
+          { key: "room_id", label: "Room" },
+          { key: "booking_date", label: "Tanggal" },
+          { key: "start_time", label: "Mulai" },
+          { key: "end_time", label: "Selesai" },
+          { key: "status", label: "Status" },
+          { key: "correlation_id", label: "Correlation ID", className: "id" },
+        ]);
+      } catch (error) {
+        renderEmpty(bookingsContent, "Gagal memuat booking: " + error.message);
+      }
+    }
+
+    async function loadAll() {
+      setMessage("Memuat data...");
+
+      await Promise.all([loadRooms(), loadBookings()]);
+
+      setMessage("Data dimuat.");
+    }
+
+    async function checkWorker() {
+      try {
+        const data = await requestJson("/v1/worker/status", {
+          headers: authHeaders(),
+        });
+
+        workerStatus.textContent = data.running ? "Worker: running" : "Worker: paused";
+        workerStatus.className = data.running ? "status ok" : "status warn";
+        setMessage("Status worker diperbarui.");
+      } catch (error) {
+        workerStatus.textContent = "Worker: gagal dicek";
+        workerStatus.className = "status bad";
+        setMessage("Gagal cek worker: " + error.message);
+      }
+    }
+
+    async function workerAction(action) {
+      try {
+        const data = await requestJson("/v1/worker/" + action, {
+          method: "POST",
+          headers: authHeaders(),
+        });
+
+        workerStatus.textContent = data.running ? "Worker: running" : "Worker: paused";
+        workerStatus.className = data.running ? "status ok" : "status warn";
+        setMessage("Worker " + action + " berhasil.");
+      } catch (error) {
+        workerStatus.textContent = "Worker: gagal diubah";
+        workerStatus.className = "status bad";
+        setMessage("Gagal " + action + " worker: " + error.message);
+      }
+    }
+
+    document.getElementById("save-token").addEventListener("click", () => {
+      const token = tokenInput.value.trim();
+
+      if (token) {
+        sessionStorage.setItem("operatorToken", token);
+      } else {
+        sessionStorage.removeItem("operatorToken");
+      }
+
+      updateTokenStatus();
+      setMessage(token ? "Token disimpan di sessionStorage browser." : "Token dikosongkan.");
+    });
+
+    document.getElementById("clear-token").addEventListener("click", () => {
+      tokenInput.value = "";
+      sessionStorage.removeItem("operatorToken");
+      updateTokenStatus();
+      setMessage("Token dihapus dari browser.");
+    });
+
+    tokenInput.addEventListener("input", updateTokenStatus);
+
+    document.getElementById("refresh").addEventListener("click", loadAll);
+    document.getElementById("check-worker").addEventListener("click", checkWorker);
+    document.getElementById("pause-worker").addEventListener("click", () => workerAction("pause"));
+    document.getElementById("resume-worker").addEventListener("click", () => workerAction("resume"));
+
+    tokenInput.value = sessionStorage.getItem("operatorToken") || "";
+    updateTokenStatus();
+    loadAll();
+  </script>
+</body>
+</html>
