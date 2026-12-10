@@ -60,6 +60,7 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       BOOKING_EVENTS_TOPIC: ${BOOKING_EVENTS_TOPIC}
       BOOKING_EVENTS_GROUP: ${BOOKING_EVENTS_GROUP}
+      OPERATOR_TOKEN: ${OPERATOR_TOKEN}
     volumes:
       - app_a_data:/data
     depends_on:
@@ -89,6 +90,7 @@ services:
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672/
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       BOOKING_EVENTS_TOPIC: ${BOOKING_EVENTS_TOPIC}
+      OPERATOR_TOKEN: ${OPERATOR_TOKEN}
     volumes:
       - app_b_data:/data
     depends_on:

@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from uuid import uuid4
 
@@ -8,6 +9,8 @@ def make_command():
     return {
         "message_id": str(uuid4()),
         "transaction_id": str(uuid4()),
+        "correlation_id": str(uuid4()),
+        "schema_version": 1,
         "type": "ProcessBooking",
         "occurred_at": "2026-11-29T00:00:00+00:00",
         "payload": {
@@ -25,6 +28,8 @@ def make_event(command, version=1, status="confirmed"):
         "event_id": str(uuid4()),
         "type": "BookingStatusChanged",
         "transaction_id": command["transaction_id"],
+        "correlation_id": command["correlation_id"],
+        "schema_version": command["schema_version"],
         "occurred_at": "2026-11-29T00:00:00+00:00",
         "aggregate_version": version,
         "payload": {
@@ -46,6 +51,10 @@ def test_create_booking_writes_booking_and_outbox(app_a_db):
     commands = app_a_db.get_unpublished_commands()
     assert len(commands) == 1
     assert commands[0]["message_id"] == command["message_id"]
+
+    payload = json.loads(commands[0]["payload"])
+    assert payload["correlation_id"] == command["correlation_id"]
+    assert payload["schema_version"] == 1
 
     app_a_db.mark_published(commands[0]["id"])
     assert app_a_db.get_unpublished_commands() == []

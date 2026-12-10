@@ -9,6 +9,8 @@ def make_command(room_id="R01", start_time="10:00", end_time="11:00"):
     return {
         "message_id": str(uuid4()),
         "transaction_id": str(uuid4()),
+        "correlation_id": str(uuid4()),
+        "schema_version": 1,
         "type": "ProcessBooking",
         "occurred_at": "2026-11-29T00:00:00+00:00",
         "payload": {
@@ -52,7 +54,11 @@ def test_process_command_writes_booking_inbox_and_event(app_b_db):
     command = make_command()
 
     assert app_b_db.process_command(command) is True
-    assert app_b_db.get_bookings()[0]["status"] == "confirmed"
+
+    bookings = app_b_db.get_bookings()
+    assert len(bookings) == 1
+    assert bookings[0]["status"] == "confirmed"
+    assert bookings[0]["correlation_id"] == command["correlation_id"]
 
     events = app_b_db.get_unpublished_events()
     assert len(events) == 1
@@ -60,6 +66,8 @@ def test_process_command_writes_booking_inbox_and_event(app_b_db):
     payload = json.loads(events[0]["payload"])
     assert payload["type"] == "BookingStatusChanged"
     assert payload["transaction_id"] == command["transaction_id"]
+    assert payload["correlation_id"] == command["correlation_id"]
+    assert payload["schema_version"] == 1
     assert set(payload["payload"]) == {
         "booking_id",
         "status",
@@ -115,4 +123,20 @@ def test_process_command_rejects_reversed_time_range(app_b_db):
         ValueError,
         match="end_time must be later than start_time",
     ):
+        app_b_db.process_command(command)
+
+
+def test_process_command_rejects_unsupported_schema_version(app_b_db):
+    command = make_command()
+    command["schema_version"] = 2
+
+    with pytest.raises(ValueError, match="Unsupported command schema_version"):
+        app_b_db.process_command(command)
+
+
+def test_process_command_requires_correlation_id(app_b_db):
+    command = make_command()
+    command.pop("correlation_id")
+
+    with pytest.raises(KeyError, match="correlation_id"):
         app_b_db.process_command(command)
